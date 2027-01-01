@@ -1,0 +1,91 @@
+{
+  "nafas": {
+    "titleAr": "نَفَس",
+    "title": "Nafas",
+    "districtAr": "الرصافة",
+    "district": "Al Rusafa",
+    "descriptionAr": "يمتدّ المشروع قرابة ٩٥٠ متراً بين جسرين في الرصافة. تربط أروقة السوق وأفنيته شارع الرشيد بحدائق الكورنيش ومركز التراث الثقافي على ضفّة دجلة.",
+    "description": "Along 950 metres of the Rusafa riverfront, shaded markets and courtyards link Al Rashid Street to the gardens and cultural heritage centre on the Tigris.",
+    "creditAr": "مشروع جماعي · جامعة النهرين",
+    "credit": "Team project · Al-Nahrain University",
+    "renders": [
+      {
+        "id": "site",
+        "url": "/img/projects/nafas/site-mobile.webp",
+        "small": "/img/projects/nafas/site-mobile.webp",
+        "labelAr": "نَفَس من دجلة",
+        "label": "Nafas from the Tigris"
+      },
+      {
+        "id": "waterfront",
+        "url": "/img/projects/nafas/view-1372-mobile.webp",
+        "small": "/img/projects/nafas/view-1372-mobile.webp",
+        "labelAr": "الضفّة من النهر",
+        "label": "From the water"
+      },
+      {
+        "id": "arcade",
+        "url": "/img/projects/nafas/view-1402-mobile.webp",
+        "small": "/img/projects/nafas/view-1402-mobile.webp",
+        "labelAr": "رواق الطابوق",
+        "label": "Brick arcade"
+      },
+      {
+        "id": "fountain",
+        "url": "/img/projects/nafas/view-1343-mobile.webp",
+        "small": "/img/projects/nafas/view-1343-mobile.webp",
+        "labelAr": "فناء الماء",
+        "label": "Fountain court"
+      },
+      {
+        "id": "brick",
+        "url": "/img/projects/nafas/view-1404-mobile.webp",
+        "small": "/img/projects/nafas/view-1404-mobile.webp",
+        "labelAr": "واجهة السوق",
+        "label": "Market façade"
+      },
+      {
+        "id": "lane",
+        "url": "/img/projects/nafas/lane-mobile.webp",
+        "small": "/img/projects/nafas/lane-mobile.webp",
+        "labelAr": "الممرّ المظلّل",
+        "label": "The shaded passage"
+      },
+      {
+        "id": "square",
+        "url": "/img/projects/nafas/square-mobile.webp",
+        "small": "/img/projects/nafas/square-mobile.webp",
+        "labelAr": "فسحة السوق",
+        "label": "Market square"
+      },
+      {
+        "id": "landscape",
+        "url": "/img/projects/nafas/view-1295-mobile.webp",
+        "small": "/img/projects/nafas/view-1295-mobile.webp",
+        "labelAr": "حدائق السطح",
+        "label": "Roof gardens"
+      },
+      {
+        "id": "terrace",
+        "url": "/img/projects/nafas/terrace-mobile.webp",
+        "small": "/img/projects/nafas/terrace-mobile.webp",
+        "labelAr": "مصاطب الضفّة",
+        "label": "River terraces"
+      },
+      {
+        "id": "court",
+        "url": "/img/projects/nafas/court-mobile.webp",
+        "small": "/img/projects/nafas/court-mobile.webp",
+        "labelAr": "فناء المركز الثقافي",
+        "label": "Cultural centre courtyard"
+      },
+      {
+        "id": "hall",
+        "url": "/img/projects/nafas/hall-mobile.webp",
+        "small": "/img/projects/nafas/hall-mobile.webp",
+        "labelAr": "القاعة الداخلية",
+        "label": "Inner hall"
+      }
+    ]
+  }
+}

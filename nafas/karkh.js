@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {edge} from './riveredge.js'
 import {shore,line} from './quay.js'
 import {batch,group,stone,metal} from './kit.js'
 import {coverage,crossing} from './shoreline.js'
@@ -79,7 +80,7 @@ function skyline(scene,redraw){
  }
  function tick(pos,west,walk){
   const d=pos.y-shore(pos.x)
-  if(walk&&!loading&&d>12)request()
+  if(walk&&!loading&&d>12&&(pos.z>7||pos.y<edge(pos.x)+110))request()
   if(!sheets||!west)return false
   const k=change(d,walk)
   amount.value=k

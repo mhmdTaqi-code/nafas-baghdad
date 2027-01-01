@@ -2,13 +2,29 @@ import * as T from 'three'
 import {gallery} from './square.js'
 import {basement} from './basement.js'
 import {interiors} from './interiors.js'
+import {lampReflection,wallContacts} from './daylight.js'
 // A single draw per material per wing. Keep the footprint test at human height.
-export function furnish(scene,plan=null,wood=null){
+export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
  const pine=0xba8554,walnut=0x714530,arm=0x382a22,brass=0xc4a068,upholstery=0x406664
- const lights=[],obstacles=[],instances=new Map(),blocks=new Map(),things=[],meshes=[]
+ const lights=[],obstacles=[],instances=new Map(),blocks=new Map(),things=[]
  const glow=new T.MeshBasicMaterial({color:0xffedd0,toneMapped:false})
  const plain=new T.MeshStandardMaterial({roughness:.50,metalness:.05})
- const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.38,1,14).rotateX(Math.PI/2),leaf=new T.IcosahedronGeometry(.5,0)
+ const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.38,1,14).rotateX(Math.PI/2)
+ // Spines stand against a closed back and rest on a solid shelf. Keep
+ // only the two boards, spine and cut top, even at close range.
+ const book=cube.clone()
+ book.setIndex(Array.from(cube.index.array).filter((_,i)=>i<12||i>=18&&i<30))
+ // A curved, creased leaf, pointed at the tip. Its two faces have
+ // opposite winding so a planter still reads from the corridor behind.
+ let leaf=new T.BufferGeometry()
+ leaf.setAttribute('position',new T.Float32BufferAttribute([
+   0,0,-.5, -.45,-.08,-.16, 0,-.2,-.11, .45,-.08,-.16,
+   -.35,-.35,.26, 0,-.44,.27, .35,-.35,.26, 0,-.7,.5
+ ],3))
+ const blade=[0,2,1,0,3,2,1,2,5,1,5,4,2,3,6,2,6,5,4,5,7,5,6,7]
+ leaf.setIndex([...blade,...blade.slice().reverse()])
+ leaf=leaf.toNonIndexed();leaf.computeVertexNormals()
+ const feet=[]
  const v=new T.Object3D(),c=new T.Color()
  const cell=(x,y)=>Math.floor(x/5)*10000+Math.floor(y/5)
  const p=(x,y,a,u,w)=>[x+Math.cos(a)*u-Math.sin(a)*w,y+Math.sin(a)*u+Math.cos(a)*w]
@@ -36,21 +52,37 @@ export function furnish(scene,plan=null,wood=null){
   if(plan&&g!==leaf&&w>.037&&d>.037&&Math.max(w,d)>.185&&m!==glow)
    (plan.parts??=[]).push({x,y,z,w,d,h,color,a,round:g===cyl||g.type==='CylinderGeometry'||g.type==='LatheGeometry'})
   const code=[Math.floor(x/42),Math.floor(y/44),Math.floor((z+.12)/4),g.id,m.id].join()
-  if(!instances.has(code))instances.set(code,{g,m,items:[]})
-  instances.get(code).items.push({x,y,z,w,d,h,color,a,tilt})
+  let batch=instances.get(code)
+  if(!batch){
+   batch={g,m,items:[],bounds:new T.Box3(),mesh:null}
+   instances.set(code,batch)
+  }
+  batch.items.push({x,y,z,w,d,h,color,a,tilt})
+  // Enclose all rotations. Only the creased planter leaves tilt.
+  const xy=tilt?w+d+h*.56:(w+d)*.51,dz=tilt?h*.5+d:h*.5
+  batch.bounds.expandByPoint(v.position.set(x-xy,y-xy,z-dz))
+  batch.bounds.expandByPoint(v.position.set(x+xy,y+xy,z+dz))
  }
  function seat(x,y,z,a=0){
   const at=(u,v,...args)=>box(...p(x,y,a,u,v),...args)
-  for(const u of [-.214,.214])for(const v of [-.19,.19])at(u,v,z+.209,.044,.044,.418,walnut,a)
+  for(const u of [-.214,.214])for(const v of [-.19,.19]){
+   at(u,v,z+.209,.044,.044,.418,walnut,a)
+   feet.push([...p(x,y,a,u,v),z,.146])
+  }
   at(0,0,z+.424,.52,.49,.068,walnut,a,true)
   at(0,0,z+.479,.49,.47,.067,upholstery,a)
-  at(0,-.23,z+.704,.5,.069,.46,pine,a)
-  at(0,-.188,z+.723,.46,.043,.35,upholstery,a)
+  for(const u of [-.212,.212])at(u,-.217,z+.551,.041,.044,.25,walnut,a)
+  at(0,-.231,z+.765,.5,.052,.317,pine,a)
+  at(0,-.186,z+.762,.464,.054,.269,upholstery,a)
  }
  function table(x,y,z,a=0,w=2,d=1){
   box(x,y,z+.727,w,d,.06,pine,a,true)
   box(x,y,z+.673,w-.13,d-.1,.058,walnut,a)
-  for(const i of [-1,1])for(const j of [-1,1])box(...p(x,y,a,i*(w*.5-.13),j*(d*.5-.11)),z+.336,.055,.055,.67,arm,a)
+  for(const i of [-1,1])for(const j of [-1,1]){
+   const foot=p(x,y,a,i*(w*.5-.13),j*(d*.5-.11))
+   box(...foot,z+.335,.055,.055,.67,arm,a)
+   feet.push([...foot,z,.19])
+  }
  }
  const linen=[0x84623f,0xbd905c,0x246160,0x524839,0x5c6c6e,0xe0d0a7,0x9f462a,0xb99a7d,0x474334,0x776753]
  function bookcase(x,y,z,a=0,width=2.3){
@@ -60,12 +92,12 @@ export function furnish(scene,plan=null,wood=null){
   for(const u of [-1,1])at(u*(width/2-.027),0,z+1.075,.054,.34,2.15,pine,a)
   for(let i=0;i<=6;i++){
    at(0,0,z+.05+i*.344,width,.34,.04,pine,a)
-   if(!i)continue
+   if(!i||plan)continue
    const n=Math.floor((width-.14)/.079)
    for(let j=0;j<n;j++){
-    const k=Math.abs(31*j+59*i+Math.round(x+y))
-    const h=.198+(k%13)*.008,u=(j+.5-n/2)*.079
-    at(u,-.021,z+.071+(i-1)*.344+h/2,.075,.255,h,linen[k%10],a)
+    const k=Math.abs(31*j+59*i+Math.round(5*x+y)+13*(j%7)**2)
+    const h=.196+(k%13)*.008,u=(j+.5-n/2)*.079
+    at(u,-.018-(k%4)*.003,z+.070+(i-1)*.344+h/2,.075,.255,h,linen[k%10],a,false,book)
    }
   }
  }
@@ -73,9 +105,9 @@ export function furnish(scene,plan=null,wood=null){
   box(x,y,z+.305,.62,.62,.61,0xa8704c,0,true,cyl)
   box(x,y,z+.613,.65,.65,.07,0xc9966d,0,false,cyl)
   box(x,y,z+.65,.6,.6,.01,arm,0,false,cyl)
-  for(let i=0;i<22;i++){
-   const a=i*2.4,r=i%4*.069
-   box(x+Math.sin(a)*r,y-Math.cos(a)*r,z+.94+.06*(i%5),.145,.182,.65+(i%7)*.046,[0x46653b,0x446032,0x6d833b][i%3],a,false,leaf,plain,2.3*r)
+  for(let i=0;i<18;i++){
+   const a=i*2.4+x*.46,t=.12+i*.052,h=1.07-.03*i+.14*Math.sin(i*3.26),r=.064+.5*h*Math.sin(t)
+   box(x+Math.sin(a)*r,y-Math.cos(a)*r,z+.625+.5*h*Math.cos(t),.152,.21,h,[0x46653b,0x375838,0x749152,0x5e803e][i%4],a,false,leaf,plain,t)
   }
  }
  function light(x,y,z,a=0,w=2,soffit){
@@ -91,7 +123,7 @@ export function furnish(scene,plan=null,wood=null){
  // Share the six architectural prints across all 44 frames. Trim
  // the UVs to the mat opening so wide views never stretch vertically.
  const prints=[['court',753],['square',761],['lane',715],['site',350],['terrace',408],['hall',878]]
- const printMaterials=new Map()
+ const printMaterials=new Map(),loader=new T.TextureLoader()
  function art(x,y,z,a=0,w=1.5,h=1){
   if(plan){plan.art.push([x,y,z,a,w,h]);return}
   box(x,y,z,w,.084,h,brass,a)
@@ -102,10 +134,9 @@ export function furnish(scene,plan=null,wood=null){
   const frame=new T.PlaneGeometry(w-.166,h-.166).rotateX(Math.PI/2)
   const [key,pixels]=prints[things.length%prints.length]
   if(!printMaterials.has(key)){
-   const map=new T.TextureLoader().load('../img/projects/nafas/'+key+'-mobile.webp')
-   map.colorSpace=T.SRGBColorSpace
-   map.anisotropy=2
-   printMaterials.set(key,new T.MeshBasicMaterial({map,toneMapped:false}))
+   const mat=new T.MeshBasicMaterial({color:0xe3d8bc,toneMapped:false})
+   mat.userData.src='../img/projects/nafas/'+key+'-mobile.webp'
+   printMaterials.set(key,mat)
   }
   const ratio=(w-.166)*pixels/((h-.166)*960),uv=frame.attributes.uv
   const sx=Math.min(1,ratio),sy=Math.min(1,1/ratio)
@@ -113,13 +144,15 @@ export function furnish(scene,plan=null,wood=null){
   const obj=new T.Mesh(frame,printMaterials.get(key))
   obj.position.set(...p(x,y,a,0,-.057),z);obj.rotation.z=a;scene.add(obj);things.push(obj)
  }
- interiors({box,seat,bookcase,table,planter,light,art})
  const disc=new T.CylinderGeometry(.5,.5,1,32).rotateX(Math.PI/2)
  const vessels=[
   [[.24,0],[.24,.07],[.34,.12],[.491,.34],[.46,.59],[.35,.73],[.186,.81],[.17,.95],[.218,.98],[.207,1],[.15,.975],[.125,.78]],
   [[.184,0],[.211,.074],[.34,.23],[.418,.56],[.397,.675],[.17,.78],[.122,.857],[.14,.967],[.182,.978],[.174,1],[.126,.99],[.093,.825]],
   [[.292,0],[.315,.056],[.246,.109],[.391,.196],[.503,.539],[.456,.738],[.332,.91],[.39,.962],[.39,.999],[.34,1],[.29,.906],[.28,.69]]
  ].map(line=>new T.LatheGeometry(line.map(([r,h])=>new T.Vector2(r,h-.5)),28).rotateX(Math.PI/2))
+ // A single low-poly turned profile for the market and craft workbenches.
+ const jar=new T.LatheGeometry([[.24,0],[.36,.045],[.5,.37],[.46,.58],[.22,.77],[.19,.92],[.255,.965],[.255,1],[.157,1],[.12,.73],[0,.72]].map(([r,h])=>new T.Vector2(r,h-.5)),12).rotateX(Math.PI/2)
+ interiors({box,seat,bookcase,table,planter,light,art,jar,glow,cube})
  basement({box,seat,bookcase,table,planter,light,art,disc,cube,plain,glow,vessels,linen})
  // Photographs in the recently opened north court, on the gallery's axes.
  {
@@ -127,7 +160,7 @@ export function furnish(scene,plan=null,wood=null){
   for(const u of [-3.58,0,3.58]){
    art(...at(u,5.225),1.779,a,2.926,1.668)
    light(...at(u,4.035),3.592,a,2.52,3.691)
-   for(const s of [-1,1])box(...at(u+1.414*s,5.211),.725,.103,.032,.048,brass,a)
+   for(const s of [-1,1])box(...at(u+1.407*s,5.205),.928,.103,.048,.048,brass,a)
   }
   for(const s of [-1,1]){
    art(...at(5.35*s,2.867),1.754,a-s*Math.PI*.5,2.772,1.61)
@@ -152,8 +185,8 @@ export function furnish(scene,plan=null,wood=null){
   box(x,y,z+.9,2.14,1,.065,0xd8c9ab,a)
   for(const j of [-1,0,1]){
    const h=.27+.12*(j+1)
-   box(...p(x,y,a,j*.56,0),z+.932+h*.5,.285,.285,h,[0x256363,0xb57245,0x857555][j+1],a,false,cyl)
-   box(...p(x,y,a,j*.56,0),z+.95+h,.19,.19,.078,brass,a,false,cyl)
+   const radius=.27+.032*(j+1)
+   box(...p(x,y,a,j*.56,0),z+.932+h*.5,radius,radius,h,[0x256363,0xb57245,0x857555][j+1],a,false,jar)
   }
  }
  function counter(x,y,z,a){
@@ -337,7 +370,10 @@ export function furnish(scene,plan=null,wood=null){
   }
  }
  if(plan){plan.obstacles=obstacles;return {blocked}}
- for(const {g,m,items} of instances.values()){
+ // The plans and collision volumes are always present. Allocate the
+ // instanced buffers for a wing only when it can appear on screen.
+ function populate(batch){
+  const {g,m,items,bounds}=batch
   const geo=m===plain?g.clone():g
   if(m===plain)geo.setAttribute('finishCode',new T.InstancedBufferAttribute(Float32Array.from(items,surface),1))
   const mesh=new T.InstancedMesh(geo,m,items.length)
@@ -345,24 +381,49 @@ export function furnish(scene,plan=null,wood=null){
    v.position.set(x,y,z);v.rotation.set(tilt,0,a,'ZXY');v.scale.set(w,d,h);v.updateMatrix()
    mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,c.set(color))
   })
-  mesh.castShadow=mesh.receiveShadow=m===plain;mesh.computeBoundingSphere();scene.add(mesh);meshes.push(mesh)
+  mesh.castShadow=mesh.receiveShadow=m===plain&&g!==book&&g!==leaf
+  mesh.boundingBox=bounds;mesh.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
+  mesh.name='Furnishings'
+  scene.add(mesh);batch.mesh=mesh;batch.items=null
  }
- const illuminate=localLight(scene,lights,obstacles,plain,wood)
- return {blocked,frame:camera=>{
+ const illuminate=localLight(scene,lights,obstacles,plain,wood,feet)
+ return {blocked,frame:(camera,visible)=>{
   illuminate(camera.position)
-  for(const mesh of meshes)mesh.visible=mesh.boundingSphere.distanceToPoint(camera.position)<81
-  for(const mesh of things)mesh.visible=mesh.position.distanceTo(camera.position)<61
+  for(const batch of instances.values()){
+   const box=batch.bounds
+   const show=box.distanceToPoint(camera.position)<67&&(!visible||visible(box))
+   if(show&&!batch.mesh)populate(batch)
+   if(batch.mesh)batch.mesh.visible=show
+  }
+  // Six large prints used to request and upload at startup, even for
+  // a distant bird's eye view. Share each texture across nearby frames.
+  for(const mesh of things){
+   const mat=mesh.material,src=mat.userData.src
+   const distance=mesh.position.distanceToSquared(camera.position)
+   mesh.visible=distance<35*35
+   if(!src||distance>39*39)continue
+   delete mat.userData.src
+   loader.load(src,map=>{
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=2
+    mat.color.set(0xffffff);mat.map=map;mat.needsUpdate=true
+    redraw()
+   },undefined,()=>{setTimeout(()=>{mat.userData.src=src},8000)})
+  }
  }}
 }
 
 // Re-use the surveyed oak rather than downloading an additional atlas.
 // Keep grain in the long direction of each board, including skewed desks.
 // The V coordinate of oak.webp runs along the grain.
-const timber=new Set([0xba8554,0x714530,0x382a22,0x72472e,0xb37b4a,0x70492f,0x574436])
-const textiles=new Set([0x406664,0x36645c,0xb4633e,0x9aa58f])
-const metals=new Set([0xc4a068,0xb69459,0xc49355])
+const timber=new Set([0xba8554,0x714530,0x382a22,0x72472e,0xb37b4a,0x70492f,0x574436,0x82543a,0xb17b4a])
+const textiles=new Set([0x406664,0x36645c,0xb4633e,0x9aa58f,0x325655,0x768260])
+const metals=new Set([0xc4a068,0xb69459,0xc49355,0xac8851])
+const ceramics=new Set([0x256363,0xb57245,0x857555,0xa45c3c,0x688879,0x216463,0xae532a])
 function surface({color,w,d,h}){
  if(d===.255&&w===.075)return 5
+ if(ceramics.has(color))return 7
+ if(color===0x567885)return 8
+ if(color===0x484944)return 9
  if(timber.has(color))return h>=w&&h>=d?3:w>=d?1:2
  if(textiles.has(color))return 4
  return metals.has(color)?6:0
@@ -412,19 +473,35 @@ function detail(p,wood){
      float gilt=(1.-smoothstep(.014-aa.y*.54,.014+aa.y*.54,bar))*middle*step(.57,N.y);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.67,.48),pages*.86+gilt*.56*(1.-smoothstep(.04,.19,aa.y)));
      diffuseColor.rgb*=.87+.13*middle;
+   }else if(part.x>6.5&&part.x<7.5){
+     float glaze=abs(abs(t.z-.089)-.108);
+     float aa=max(.001,fwidth(t.z));
+     float stripe=(1.-smoothstep(.016-aa,.016+aa,glaze))*(1.-smoothstep(.02,.12,aa));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.6,.24),stripe*.7);
+     diffuseColor.rgb*=.78+.28*smoothstep(-.4,.35,t.z);
+   }else if(part.x>7.5&&part.x<8.5){
+     // A muted screen with a cyan horizon and reflected upper light.
+     vec3 shade=mix(vec3(.016,.056,.086),vec3(.158,.312,.336),smoothstep(-.49,.47,t.z+.34*t.x));
+     shade+=vec3(.088,.092,.08)*smoothstep(.30,.354,t.z-.4*t.x);
+     diffuseColor.rgb=shade;
+   }else if(part.x>8.5&&N.z>.61){
+     vec2 key=t.xy*vec2(17.,5.);
+     vec2 aa=fwidth(key);
+     vec2 cap=1.-smoothstep(vec2(.385)-aa*.4,vec2(.45)+aa*.4,abs(fract(key+.5)-.5));
+     diffuseColor.rgb*=.51+.76*cap.x*cap.y*(1.-smoothstep(.45,1.17,aa.x));
    }
  `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
-   roughnessFactor=part.x>5.5?.32:(part.x>3.5?.86:.51);
+   roughnessFactor=part.x>8.5?.63:part.x>7.5?.19:part.x>5.5?.32:(part.x>3.5?.86:.51);
  `).replace('#include <metalnessmap_fragment>',`
    #include <metalnessmap_fragment>
-   if(part.x>5.5)metalnessFactor=.62;
+   if(part.x>5.5&&part.x<6.5)metalnessFactor=.62;
  `)
 }
 
 // Bake soft pools of light and contact shadows once per visited part of a floor.
 // Coordinates are relative to the surveyed plan and stay still as the visitor turns.
-function localLight(scene,lights,obstacles,plain,wood){
+function localLight(scene,lights,obstacles,plain,wood,feet){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=768
  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas)
@@ -445,6 +522,7 @@ function localLight(scene,lights,obstacles,plain,wood){
     'float edgeFall=1.-smoothstep(18.,23.9,max(abs(roomCoord.x),abs(roomCoord.y)));',
     'outgoingLight+=edgeFall*lamp.g*(diffuseColor.rgb*vec3(.43,.327,.212)+vec3(.012,.008,.006));',
     'outgoingLight*=1.-edgeFall*lamp.r*.77*(1.-smoothstep(.02,.58,roomCoord.z));',
+    stock?'':lampReflection,
     '}',
     '#include <opaque_fragment>'
    ].join('\n'))
@@ -458,6 +536,7 @@ function localLight(scene,lights,obstacles,plain,wood){
   ctx.fillStyle='black';ctx.fillRect(0,0,768,768)
   ctx.setTransform(16,0,0,16,384-area.x*16,384-area.y*16)
   ctx.globalCompositeOperation='lighter'
+  wallContacts(scene,ctx,area)
   const soft=ctx.createRadialGradient(0,0,0,0,0,1)
   soft.addColorStop(0,'#ae0000');soft.addColorStop(.48,'#840000');soft.addColorStop(.8,'#1b0000');soft.addColorStop(1,'#000')
   const spread=ctx.createRadialGradient(0,0,0,0,0,1)
@@ -470,9 +549,14 @@ function localLight(scene,lights,obstacles,plain,wood){
    if(obj.u<area.z||obj.l>area.z+1.55||Math.abs(obj.x-area.x)>26||Math.abs(obj.y-area.y)>26)continue
    spot(obj.x,obj.y,Math.atan2(obj.s,obj.c),obj.w*1.4,obj.d*1.42,soft)
   }
+  for(const [x,y,z,r] of feet){
+   if(Math.abs(z-area.z)<.15&&Math.abs(x-area.x)<24&&Math.abs(y-area.y)<24)spot(x,y,0,r,r,soft)
+  }
   for(const l of lights){
    if(l.z<area.z+1.96||l.z>area.z+4.05||Math.abs(l.x-area.x)>31||Math.abs(l.y-area.y)>31)continue
    spot(l.x,l.y,l.a,2.85+l.w*.58,3.46,spread)
+   ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.a)
+   ctx.fillStyle='#0000ff';ctx.fillRect(-l.w*.5,-.078,l.w,.156);ctx.restore()
   }
   texture.needsUpdate=true
  }

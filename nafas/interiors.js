@@ -1,6 +1,6 @@
 // Heritage centre. The local axes follow the grid of the columns rather than
 // the world axes. Loose furniture is interpreted from the project sheets.
-export function interiors({box,seat,bookcase,table,planter,light,art}){
+export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,glow}){
  const a=-.145,c=Math.cos(a),s=Math.sin(a),pi=Math.PI,q=pi/2
  const xy=(u,v)=>[348+c*u-s*v,9.3+s*u+c*v]
  const walnut=0x72472e,oak=0xb37b4a,bronze=0x574436,linen=0xe8d8bd,ink=0x243337,teal=0x36645c,rust=0xb4633e
@@ -35,7 +35,7 @@ export function interiors({box,seat,bookcase,table,planter,light,art}){
   }
   B(x,y,.948,.036,.036,.4,bronze)
   B(x,y,1.16,w*.6,.12,.06,0xb69459)
-  B(x,y,1.123,w*.59,.10,.016,0xffeeb7)
+  box(...xy(x,y),z+1.123,w*.59,.10,.016,0xffffff,a,false,cube,glow)
  }
  function sofa(x,y,r,w=2.14){
   const at=(u,v,...args)=>[x+u*Math.cos(r)-v*Math.sin(r),y+v*Math.cos(r)+u*Math.sin(r),...args]
@@ -103,7 +103,8 @@ export function interiors({box,seat,bookcase,table,planter,light,art}){
    B(u,y+.2,.94,.062,.065,.32,bronze)
    B(u,y+.2,1.22,.785,.071,.47,ink)
    B(u,y+.158,1.22,.738,.016,.419,0x567885)
-   B(u,y-.15,.766,.45,.146,.024,0x484944)
+   B(u,y-.15,.769,.45,.146,.024,0x484944)
+   B(u+.325,y-.14,.775,.067,.109,.036,0x243337)
   }
  }
  for(const x of [-4.6,2.75,6.39,10]){
@@ -117,10 +118,8 @@ export function interiors({box,seat,bookcase,table,planter,light,art}){
    chair(u,y-.96)
    const glaze=u<x?0xa45c3c:0x688879
    B(u,y,.79,.50,.48,.08,oak)
-   B(u,y,.97,.32,.32,.30,glaze,.21)
-   B(u,y,1.19,.16,.16,.17,glaze,.21)
-   B(u,y,1.28,.23,.23,.045,glaze,.21)
-   B(u,y,1.305,.136,.136,.008,ink,.21)
+   const h=u<x?.51:.402
+   box(...xy(u,y),z+.83+h*.5,.365,.365,h,glaze,a,false,jar)
   }
   lamp(x,y,2)
  }

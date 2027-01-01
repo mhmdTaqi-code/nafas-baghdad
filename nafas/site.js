@@ -48,7 +48,7 @@ async function texture(name,repeat=true){
 }
 function material(tag,shade,stone,wood){
  const glass=tag===1,screen=tag===2,recess=tag===6
- const m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true,roughness:glass?.155:recess?.225:screen?.51:.81,metalness:glass?.47:recess?.43:screen?.11:.01,envMapIntensity:glass?2.65:recess?1.69:.79})
+ const m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true,roughness:glass?.15:recess?.213:screen?.51:.81,metalness:glass?.18:recess?.29:screen?.11:.01,envMapIntensity:glass?1.03:recess?.86:.30})
  m.shadowSide=T.DoubleSide
  if(glass){m.transparent=true;m.opacity=.57;m.depthWrite=false;m.forceSinglePass=true}
  m.customProgramCacheKey=()=>'nafas-'+tag
@@ -57,25 +57,42 @@ function material(tag,shade,stone,wood){
   Object.assign(p.uniforms,{shadowSheet:{value:shade},mineral:{value:stone},timber:{value:wood}})
   p.vertexShader='varying vec3 survey;\n'+p.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n survey = position;')
   p.fragmentShader=pavementGL+'uniform sampler2D shadowSheet,mineral,timber;\nvarying vec3 survey;\n'+p.fragmentShader
-  const paint=recess?[
-   'vec3 I=normalize(survey-cameraPosition);',
-   'vec3 paneNormal=normalize(cross(dFdx(survey),dFdy(survey)));',
-   'vec3 R=reflect(I,paneNormal);',
-   // Far roofs, cooler zenith and pale ground bounce. Keep some reflected
-   // luminance even on the shaded elevation; the sky probe adds detail.
-   'float band=smoothstep(-.14,.34,R.z+.028*sin(R.x*45.0+R.y*37.));',
-   'float glint=pow(max(0.,1.-abs(dot(I,paneNormal))),3.);',
-   'vec3 reveal=mix(vec3(.013,.022,.027),vec3(.041,.070,.098),band);',
-   'reveal+=vec3(.031,.022,.010)*smoothstep(.1,.78,-R.z);',
-   'diffuseColor.rgb*=mix(vec3(.7,.67,.59),vec3(.88,.94,.99),band);',
-   'totalEmissiveRadiance+=reveal*(.70+.88*glint);'
-  ].join('\n'):glass?[
-    'diffuseColor.rgb *= vec3(0.84,0.95,1.02);',
-    'float pathLength=length(survey-cameraPosition);',
-    'float viewCosine=abs(dot(normalize(survey-cameraPosition),n));',
-    'float strength=.088+.09*pow(max(0.,1.-viewCosine),3.);',
-    'if(survey.x>329.&&survey.x<420.&&survey.y> -43. && survey.z>1.15) diffuseColor.a=mix(strength,.52,smoothstep(2.6,17.,pathLength));'
-   ].join('\n'):screen?
+  // A signed normal matters here. Folding the axes to choose a texture
+  // projection reverses the reflection on diagonally oriented windows.
+  const paint=recess||glass?/* glsl */`
+    vec3 sight=survey-cameraPosition;
+    float pathLength=max(.001,length(sight));
+    vec3 ray=sight/pathLength;
+    float cosine=clamp(abs(dot(ray,paneNormal)),.001,1.);
+    float glint=pow(1.-cosine,3.);
+    vec3 bounceRay=reflect(ray,paneNormal);
+    // Approximate the opposite shaded elevation, with the same offset
+    // crossing a mullion. Fade the detail before it can shimmer at range.
+    float reach=8.6/max(.3,cosine);
+    vec3 across=survey+bounceRay*reach;
+    float u=dot(across.xy,vec2(-paneNormal.y,paneNormal.x));
+    float eaves=8.9+3.5*nfGrain(floor(across.xy*.091));
+    float cover=1.-smoothstep(eaves-.62,eaves+.67,across.z);
+    vec2 freq=vec2(u*.28,across.z*.25);
+    vec2 aa=max(fwidth(freq),vec2(.001));
+    vec2 opening=1.-smoothstep(vec2(.21)-aa,vec2(.30)+aa,abs(fract(freq)-.5));
+    float nearPane=1.-smoothstep(19.,61.,pathLength);
+    float reflected=opening.x*opening.y*(1.-smoothstep(.14,.48,max(aa.x,aa.y)))*nearPane;
+    vec3 limestone=mix(vec3(.159,.14,.101),vec3(.025,.048,.063),reflected);
+    vec3 reflectedLightTint=mix(vec3(.172,.251,.357),limestone,cover);
+    ${glass?`
+    // Thin glazing is clearest head-on. Preserve sightlines through the
+    // close windows while recovering the blue sky at oblique angles.
+    float heritage=smoothstep(326.,331.,survey.x)*(1.-smoothstep(417.,422.,survey.x))*smoothstep(-48.,-39.,survey.y);
+    float nearOpacity=mix(.305,.148,heritage*smoothstep(.37,1.35,survey.z));
+    diffuseColor.rgb*=vec3(.62,.76,.86);
+    diffuseColor.a=mix(nearOpacity,.52,smoothstep(2.6,20.,pathLength))+.29*glint;
+    totalEmissiveRadiance+=reflectedLightTint*(.43+.27*glint);
+    `:`
+    diffuseColor.rgb*=mix(vec3(.58,.65,.69),vec3(.73,.78,.82),cover);
+    totalEmissiveRadiance+=reflectedLightTint*(.257+.27*glint);
+    `}
+  `:screen?
     'diffuseColor.rgb *= .77 + texture2D(timber,uvFace*.36).rrr*.66;':[
     'vec3 tint=texture2D(mineral,uvFace*.21).rgb;',
     'if(survey.z>cameraPosition.z&&survey.z>3.5&&n.z>.64&&diffuseColor.g>diffuseColor.r*1.16&&diffuseColor.g>diffuseColor.b*2.) diffuseColor.rgb=vec3(.73,.64,.49);',
@@ -99,7 +116,10 @@ function material(tag,shade,stone,wood){
     tag===3?'if(n.z>.77&&survey.z>2.4)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.508,.412,.307),.32);':''].join('\n')
   p.fragmentShader=p.fragmentShader.replace('#include <color_fragment>',[
    '#include <color_fragment>',
-   'vec3 n=abs(normalize(cross(dFdx(survey),dFdy(survey))));',
+   // Take gradients relative to the eye. With absolute site coordinates
+   // small pane-normal errors became visible as stipple in reflections.
+   'vec3 paneNormal=inverseTransformDirection(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),viewMatrix);',
+   'vec3 n=abs(paneNormal);',
    'vec2 uvFace=n.z>.62?survey.xy:(n.x>n.y?survey.yz:survey.xz);',paint,
    'vec2 sh=(survey.xy+vec2(552.,208.)+survey.z*vec2(.69,.47))/vec2(1104.,424.);',
    'float skyOcclusion=(1.-smoothstep(.42,3.1,survey.z))*texture2D(shadowSheet,sh).r*smoothstep(0.,.012,min(min(sh.x,1.-sh.x),min(sh.y,1.-sh.y)));',
@@ -179,7 +199,7 @@ export async function build(gpu,scene,progress,full,redraw){
  let vehicles
  import('./cars.js').then(m=>m.cars(scene,data,redraw)).then(fn=>{vehicles=fn;redraw()}).catch(e=>console.warn('Traffic unavailable',e))
  const mineral=texture(light+'stone.webp'),far=district(scene,mineral),river=import('./river3d.js')
- const startup=data('horizon'),screening=data('lattice').catch(()=>null)
+ const startup=data('horizon'),screening=(mobile?data('lattice-mobile').catch(()=>data('lattice')):data('lattice')).catch(()=>null)
  const [shade,stone,wood,sky]=await Promise.all([texture('data/shade.webp',false),mineral,texture(light+'oak.webp'),texture(light+'morning.webp',false),decoder.ready])
  shade.flipY=false;sky.mapping=T.EquirectangularReflectionMapping;sky.colorSpace=T.SRGBColorSpace
  scene.background=sky;scene.backgroundRotation.set(Math.PI/2,0,-1.718)
@@ -192,14 +212,20 @@ export async function build(gpu,scene,progress,full,redraw){
  sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1280:2048)
  sun.shadow.bias=-.00008;sun.shadow.normalBias=.0;sun.shadow.radius=1.35
  const materials=[0,1,2,3,4,5,6].map(tag=>material(tag,shade,stone,wood))
+ // A scene-only environment makes Three use the same low ambient level
+ // for every material. Bind the existing filtered probe on both pane types.
+ for(const i of [1,6]){
+  materials[i].envMap=scene.environment
+  materials[i].envMapRotation.copy(scene.environmentRotation)
+ }
  progress(.16)
  const first=await startup,foliage=garden(first.meta.trees,scene)
  const coarse=[],screen=new T.MeshBasicMaterial({color:0x784622,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
  const mask=await screening,info=first.meta.screen
- if(mask&&info&&mask.meta.width===info.width&&mask.meta.height===info.height){
+ if(mask&&info&&[1,2].some(n=>mask.meta.width*n===info.width&&mask.meta.height*n===info.height)){
   // Coverage and all mip levels use one byte per texel. Preserve the curves
   // of the real wooden ribs without submitting every facet from far away.
-  const tex=new T.DataTexture(new Uint8Array(mask.buf,mask.at),info.width,info.height,T.RedFormat)
+  const tex=new T.DataTexture(new Uint8Array(mask.buf,mask.at),mask.meta.width,mask.meta.height,T.RedFormat)
   tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
   tex.anisotropy=2;tex.needsUpdate=true
   screen.alphaMap=tex;screen.color.set(0x9c6635);screen.opacity=1
@@ -246,7 +272,7 @@ export async function build(gpu,scene,progress,full,redraw){
  const trees=await foliage,water=(await river).river3d(scene,materials[4],stone,redraw)
  const outskirts=await far;outskirts.children.forEach(o=>{o.castShadow=true});progress(.92)
  const edgeGarden=await garden(outskirts.userData.edgeTrees,scene,'district')
- let prev=0,visibleWater=false
+ let prev=0,visibleWater=false,furnitureVisible
  function lightWindow(center,radius){
   const size=radius<24?23:radius<100?69:radius<230?160:660
   if(prev===size&&sun.target.position.distanceTo(center)<size*.3)return
@@ -286,6 +312,7 @@ export async function build(gpu,scene,progress,full,redraw){
   // during a sun update because it may throw a shadow into the view.
   const visible=box=>!box||casters?.intersectsBox(box)||
    f.intersectsBox(box)&&(!walk||!mobile||!streaming.hidden(box))
+  furnitureVisible=visible
   outskirts.userData.range(camera.position,walk,visible)
   vehicles?.(camera,f,casters)
   ribs(camera.position,d<49)
@@ -294,5 +321,5 @@ export async function build(gpu,scene,progress,full,redraw){
   for(const mesh of edgeGarden.children)mesh.visible=(d>120||mesh.boundingSphere?.distanceToPoint(camera.position)<175)&&visible(mesh.boundingBox)
   for(const mesh of trees.children)mesh.visible=(d>120||mesh.boundingSphere.distanceToPoint(camera.position)<202)&&visible(mesh.boundingBox)
  }
- return {load,frame,wood,prepare:streaming.prepare,pending:streaming.pending,get visibleWater(){return visibleWater}}
+ return {load,frame,wood,prepare:streaming.prepare,pending:streaming.pending,get furnitureVisible(){return furnitureVisible},get visibleWater(){return visibleWater}}
 }

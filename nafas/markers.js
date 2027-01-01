@@ -56,7 +56,7 @@ export function markers(aerial,enter){
    if(spot.z>=1||spot.z<=-1)continue
    item.x=(spot.x+1)*w/2;item.y=(1-spot.y)*h/2-27
    const {x,y}=item
-   if(y<(low?82:compact?109:125)||y>h-(low?85:compact?160:113)||x<width/2+11||x>w-width/2-11)continue
+   if(y<(low?82:compact?123:125)||y>h-(low?85:compact?160:113)||x<width/2+11||x>w-width/2-11)continue
    const toolsSide=lang==='en'?w-x:x
    if(toolsSide<width/2+(compact?64:90)&&Math.abs(y-h*(compact?.42:.48))<159)continue
    item.score=on?-1e4:rank*6+Math.min(480,dist)*.16+(el.hidden?14:0)

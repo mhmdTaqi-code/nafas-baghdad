@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#10292a">
+<meta name="theme-color" content="#101e35">
 <title>نَفَس · جولة في الرصافة</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="model.css">
+<link rel="stylesheet" href="model.css?v=109">
 <script type="importmap">{"imports":{"three":"../tour/three.module.min.js"}}</script>
 </head>
 <body>
@@ -15,13 +15,14 @@
 <div id="intro"><div><small>AL RUSAFA &nbsp; / &nbsp; BAGHDAD</small><h1>نَفَس</h1><div id="track"><i></i></div><p id="status">من شارع الرشيد إلى دجلة</p><a id="fallback" hidden></a></div></div>
 <div id="places"></div>
 <header>
- <div class="bar identity"><a id="home" class="icon"></a><b id="brand">نَفَس</b></div>
- <nav class="bar"><button id="orbit"></button><button id="walk"></button><a class="wide" id="photos"></a><a class="wide" id="plans"></a><a class="wide" id="elevation"></a></nav>
- <div class="bar extra"><button id="details"></button><a id="lang"></a></div>
+ <a id="home" class="icon"></a>
+ <nav id="projects"><a id="toH"></a><a id="toT"></a><a id="brand" href="#overview" aria-current="page">نَفَس</a></nav>
+ <nav class="bar" id="modes"><button id="orbit"></button><button id="walk"></button><a class="wide" id="photos"></a><a class="wide" id="plans"></a><a class="wide" id="elevation"></a></nav>
+ <div class="bar extra"><a id="lang"></a><button id="details"></button></div>
 </header>
 <div id="tools" class="bar"><button id="up" class="icon"></button><button id="down" class="icon"></button><button id="points" class="icon"></button><button id="reset" class="icon"></button><button id="audio" class="icon"></button></div>
 <div id="pad"><span id="run"></span><div id="knob"></div><i>⌃</i><i>⌃</i><i>⌃</i><i>⌃</i></div>
-<button id="mini"><img src="data/plan.webp" alt=""><em></em></button>
+<button id="mini"><img alt=""><em></em></button>
 <button id="ride" hidden></button>
 <div id="hint" role="status"></div>
 <footer>

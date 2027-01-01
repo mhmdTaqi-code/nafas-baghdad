@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {edge} from './riveredge.js'
 import {shore} from './quay.js'
+import {cityView} from './sky-city.js'
 
 // The two images have different photographed horizon lines. Statistics are
 // pixel coordinates in the original 2172 x 724 files. Alpha is for the sky
@@ -65,6 +66,14 @@ function build(maps){
 }
 
 export function rooftops(scene,redraw){
+ const overhead=cityView(scene,redraw,({x,y},dx,dy,r)=>{
+  const X=x+dx*r,Y=y+dy*r
+  if(Y>edge(X)+32)return r
+  // Aggregate along a ray so neither the Karkh embankment nor the Tigris is occluded.
+  let far=r
+  while(far<1150&&y+dy*far>shore(x+dx*far)-56)far+=8
+  return far
+ })
  const L=new T.TextureLoader()
  let started=false,ring
  async function load(){
@@ -78,7 +87,9 @@ export function rooftops(scene,redraw){
  }
  const smooth=T.MathUtils.smoothstep
  return (eye,walking)=>{
-  if(walking&&!started)load()
+  const upper=walking&&eye.z>8.5
+  if(overhead(eye,upper)){if(ring)ring.visible=false;return}
+  if(walking&&!upper&&!started)load()
   if(!ring)return
   ring.visible=walking
   if(!walking)return

@@ -24,13 +24,25 @@ export function btn(key,k,title,show=false){
 }
 const album='https://mhmdtaqi.me/review/?lang='+lang+'#nafas/site',plans='https://mhmdtaqi.me/plans/?lang='+lang+'#nafas/',elevation='./?lang='+lang
 $('brand').textContent=t('نَفَس','Nafas')
+$('projects').setAttribute('aria-label',t('المشاريع','Projects'))
+$('modes').setAttribute('aria-label',t('استكشاف نَفَس','Explore Nafas'))
+$('toH').textContent=t('المستشفى','Hospital')
+$('toT').textContent=t('البرج','Tower')
+export function projectLinks(walking){
+ const flags='?v=109&lite'+(en?'&en=1':'')
+ $('toH').href=walking?'https://mhmdtaqi.me/tour/walk.html'+flags+'&hospital#gate':'https://mhmdtaqi.me/hospital/'+flags+'&home=1#site'
+ $('toT').href=walking?'https://mhmdtaqi.me/tour/walk.html'+flags+'#gatefront':'https://mhmdtaqi.me/tour/model.html'+flags+'&home=1#tower'
+ $('brand').href=walking?'#walk/shade':'#overview'
+ $('brand').title=walking?t('بداية المسار','Start of walk'):t('المشهد العام','Overview')
+}
+projectLinks(false)
 $('home').href='https://mhmdtaqi.me/?lang='+lang+'#nafas';btn('home',t('right','left'),t('المشاريع','Projects'))
 $('photos').href=album;$('photos').textContent=t('الصور','Gallery')
 $('plans').href=plans+'master';$('plans').textContent=t('المخططات','Plans')
 $('elevation').href=elevation;$('elevation').textContent=t('الواجهة','Elevation')
 $('lang').textContent=t('EN','عربي')
 btn('orbit','cube',t('المجسّم','3D'),true);btn('walk','walk',t('المشي','Walk'),true)
-btn('details','more',t('المشروع والفريق','Project & team'),true)
+btn('details','more',t('المشروع والفريق','Project & team'))
 btn('prev',t('right','left'),t('السابق','Previous'));btn('next',t('left','right'),t('التالي','Next'))
 btn('close','close',t('إغلاق','Close'));btn('up','up',t('تكبير','Zoom in'));btn('down','down',t('تصغير','Zoom out'));btn('reset','reset',t('إعادة المشهد','Reset view'))
 btn('map','map',t('الخريطة','Map'),true)
@@ -132,10 +144,12 @@ export function guide(state,aerial,enter,rooms,clear,route){
   modal(t('نَفَس  ·  الرصافة','Nafas  ·  Rusafa'),
   '<p>'+t('ممرّات وأفنية مظلّلة تصل شارع الرشيد بضفّة دجلة، بين جسري الشهداء والأحرار.','Shaded passages and courtyards connect Al Rashid Street to the Tigris between Shuhada and Ahrar bridges.')+'</p>'+
   '<div class="grid"><button id="inside">'+svg('door')+t('داخل الأبنية','Interiors')+'</button><a href="'+plans+'master">'+t('المخططات','Plans')+'</a><a href="'+album+'">'+t('معرض الصور','Gallery')+'</a><a href="'+elevation+'">'+t('الواجهة النهرية','Riverfront elevation')+'</a></div>'+
+  '<div class="grid"><button id="cityHall">'+t('إطلالة قاعة البانوراما','Panorama hall view')+'</button><a href="https://mhmdtaqi.me/tour/walk.html?v=109&lite'+(en?'&en=1':'')+'#high39">'+t('سطح برج الزمن','Time Tower rooftop')+'</a></div>'+
   '<h3>'+t('فريق التصميم الحضري','Urban design team')+'</h3><p class="names">'+t('أحمد هاشم · تبارك محمد · حوراء حيدر · روان جبار · محمد تقي · ياسين عبد الجبار','Ahmed Hashim · Tabarak Mohammed · Hawraa Haider · Rawan Jabbar · Mohammad Taqi · Yaseen Abduljabbar')+'</p><p>'+t('بإشراف د. ندى عزّام<br>جامعة النهرين · كلية الهندسة · قسم هندسة العمارة','Supervised by Dr. Nada Azzam<br>Al-Nahrain University · College of Engineering · Department of Architecture')+'</p>'+
   '<div class="grid"><a href="https://mhmdtaqi.me/hospital/?lite=1&home=1'+(en?'&en=1':'')+'#site">'+t('مستشفى العمود الفقري','Spine hospital')+'</a><a href="https://mhmdtaqi.me/tour/model.html?lite=1&home=1'+(en?'&en=1':'')+'#tower">'+t('برج الزمن','Time Tower')+'</a></div>'+
-  '<p class="note">'+t('المجاورات مبنيّة على خرائط مفتوحة. بعض الارتفاعات والواجهات والأثاث تقديرية.','Surroundings use mapped footprints. Some heights, façades and furnishings are illustrative.')+'</p><p class="note" dir="ltr"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a><br><a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft Global ML Building Footprints</a> · <a href="https://cdla.dev/permissive-2-0/">CDLA Permissive 2.0</a></p>')
+  '<p class="note">'+t('المجاورات مبنيّة على خرائط مفتوحة. بعض الارتفاعات والواجهات والأثاث تقديرية. مشاهد بغداد البعيدة تصوّرات مولّدة.','Surroundings use mapped footprints. Some heights, façades and furnishings are illustrative. The distant skyline uses generated imagery.')+'</p><p class="note" dir="ltr"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a><br><a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft Global ML Building Footprints</a> · <a href="https://cdla.dev/permissive-2-0/">CDLA Permissive 2.0</a></p>')
   $('inside').onclick=interiors
+  $('cityHall').onclick=()=>{panel.close();enter(undefined,rooms.find(r=>r.id==='panorama'))}
   if(state().walk)$('inside').nextElementSibling.onclick=showPlans
  }
  function showPlans(e){

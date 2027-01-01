@@ -11,7 +11,7 @@ import {courtLanding} from './court.js'
 import {buildings,label,title,levelName} from './circulation.js'
 import {furnish} from './furnish.js'
 import {build,walkGrid} from './site.js'
-import {guide,btn,$,en,lang,t,svg,tour} from './guide.js'
+import {guide,projectLinks,btn,$,en,lang,t,svg,tour} from './guide.js'
 const body=document.body,view=$('view'),panel=$('panel')
 const audio=()=>btn('audio',sound().on?'volume':'quiet',sound().on?t('كتم الصوت','Mute'):t('تشغيل الصوت','Sound on'))
 watch(audio);audio();$('audio').onclick=()=>change('on',!sound().on)
@@ -139,6 +139,7 @@ function pause(value){
 }
 function refresh(){
  body.classList.toggle('walking',walk)
+ projectLinks(walk)
  for(const name of ['orbit','walk']){
   const selected=walk===(name==='walk');$(name).classList.toggle('selected',selected);$(name).setAttribute('aria-pressed',selected)
  }
@@ -379,7 +380,7 @@ function draw(now){
  prevTime=changed?now:0
  changed=false
  if(!walk)service.update(camera.position,0,false,landed)
- furniture.frame(camera);world.frame(camera,orbit.target,walk,now*.001);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
+ world.frame(camera,orbit.target,walk,now*.001);furniture.frame(camera,world.furnitureVisible);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
 }
 async function init(){
  $('status').textContent=t('من شارع الرشيد إلى دجلة','Al Rashid Street to the Tigris')
@@ -392,7 +393,7 @@ async function init(){
  orbit.addEventListener('start',()=>{if(!walk){glide=null;pause(true)}})
  resize();addEventListener('resize',()=>{resize();if(walk)aim(0)})
  const roster=import('./rooms.js')
- const closeStart=!!location.hash&&!['#overview','#'].includes(location.hash)
+ const closeStart=/^#(?:walk|inside)\//.test(location.hash)
  world=await build(gpu,scene,p=>{
   $('track').firstElementChild.style.width=(p*100)+'%'
   if(body.classList.contains('ready')){
@@ -401,13 +402,13 @@ async function init(){
   }
  },closeStart,(shadow=true)=>{changed=true;if(shadow)gpu.shadowMap.needsUpdate=true})
  rooms=(await roster).rooms
- furniture=furnish(scene,null,world.wood);service=access(scene,callLift)
+ furniture=furnish(scene,null,world.wood,()=>{changed=true});service=access(scene,callLift)
  guide(()=>({walk,room,stop,position,heading,scope,grid}),aerial,enter,rooms,clearMotion,guideTo)
  await jump(location.hash)
  if(!walk&&stop)await world.prepare(orbit.target)
  addEventListener('hashchange',()=>jump(location.hash))
  if(!walk)service.update(camera.position,0,false,landed)
- furniture.frame(camera);world.frame(camera,orbit.target,walk,0);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
+ world.frame(camera,orbit.target,walk,0);furniture.frame(camera,world.furnitureVisible);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
  $('track').firstElementChild.style.width='100%'
  body.classList.add('ready')
  if(!walk&&!reduced)hint(t('اسحب لتدوير المجسّم أو اختر موقعاً','Drag to orbit or choose a place'))

@@ -54,5 +54,5 @@ export const rooms = [
   {id:'garden', ar:'حديقة السطح', en:'Roof garden', x:348, y:4, angle:0.1, plan:'garden', level:12},
   {id:'cinema', ar:'قاعة العرض السينمائي', en:'Screening room', x:377, y:-3, angle:-1.44, plan:'garden', level:12},
   {id:'salon', ar:'الصالون الأدبي', en:'Literary salon', x:411.62, y:-8.83, angle:2.455, pitch:-.056, plan:'salon', level:16},
-  {id:'panorama', ar:'قاعة البانوراما', en:'Panorama hall', x:411.84, y:-1.28, angle:.302, pitch:-.11, plan:'panorama', level:20},
+  {id:'panorama', ar:'قاعة البانوراما', en:'Panorama hall', x:411.84, y:-1.28, angle:.125, pitch:-.032, plan:'panorama', level:20},
 ]

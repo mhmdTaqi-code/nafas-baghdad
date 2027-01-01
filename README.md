@@ -18,6 +18,8 @@ On Windows you can use `py -m http.server 8080 --bind 127.0.0.1`. Open [the Engl
 
 Drag to turn, pinch or scroll to zoom the model, and use the on-screen pad or WASD to walk. Open the map for a live floor plan. The interface supports Arabic and English. The tour runs locally with staged geometry, local textures and footstep sounds. Portfolio pages, the full drawing gallery and links to other projects open on mhmdtaqi.me.
 
+[Panorama hall · قاعة البانوراما](http://127.0.0.1:8080/nafas/model.html?lang=ar#inside/panorama)
+
 ## Work on the tour
 
 The browser reads the source modules directly. No credentials, package installation or build step are needed.

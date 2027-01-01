@@ -121,7 +121,8 @@ export function river3d(scene,basins,stoneMap,redraw){
  const normal=basins.onBeforeCompile
  basins.onBeforeCompile=p=>{normal(p);dressCascades(p,map)}
  const f=new T.Frustum(),vp=new T.Matrix4(),strip=new T.Box3(new T.Vector3(-921,-432,-4.6),new T.Vector3(570,-68,-4.4))
- const mat=new T.MeshStandardMaterial({color:0x656b51,roughness:.179,metalness:.184,envMapIntensity:2.65})
+ const mat=new T.MeshStandardMaterial({color:0x586748,roughness:.156,metalness:.034,envMap:scene.environment,envMapIntensity:.83})
+ mat.envMapRotation.copy(scene.environmentRotation)
  mat.customProgramCacheKey=()=>'nafas-tigris'
  mat.onBeforeCompile=p=>{
   Object.assign(p.uniforms,{tigrisClock:clock,tigrisTex:{value:map}})
@@ -133,6 +134,11 @@ export function river3d(scene,basins,stoneMap,redraw){
    .replace('#include <opaque_fragment>',`
     outgoingLight = mix(outgoingLight, vec3(.14,.13,.092)*(.65+bankNoise), reflectedBank*.39);
     outgoingLight *= 1. - .24*(1.-smoothstep(0.,7.,distanceBank));
+    // The sky becomes clearer toward the horizon. Suppress the sharp
+    // lobe where the reflected ray instead lands on an embankment.
+    float grazing=1.-max(0.,dot(waterEye,waterN));
+    outgoingLight -= reflectedLight.indirectSpecular*reflectedBank*.43;
+    outgoingLight += vec3(.014,.029,.041)*grazing*(1.-reflectedBank);
     /* mirrored city */
     #include <opaque_fragment>`)
   east.reflect(p);reflections(p,sky)

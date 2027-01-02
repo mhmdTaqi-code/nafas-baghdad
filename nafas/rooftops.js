@@ -1,4 +1,4 @@
-import {sequence} from './distance.js'
+import {photographs} from './distance.js'
 import * as T from 'three'
 import {edge} from './riveredge.js'
 import {shore} from './quay.js'
@@ -70,14 +70,12 @@ function build(maps){
 }
 
 export function rooftops(scene,redraw){
- const overhead=cityView(scene,redraw,rusafaDepth)
- const L=new T.TextureLoader()
+ const overhead=cityView(scene,redraw,rusafaDepth,photographs)
  let started=false,ring
  async function load(){
   started=true
   try{
-   const maps=await sequence(['rusafa-roofs','rusafa-offices'],id=>L.loadAsync('data/'+id+'.webp'))
-   for(const map of maps){map.colorSpace=T.SRGBColorSpace;map.anisotropy=4}
+   const maps=await photographs(scene,['rusafa-roofs','rusafa-offices'],id=>'data/'+id+'.webp',4)
    ring=build(maps);scene.add(ring)
    redraw(false)
   }catch(e){console.warn('Using mapped skyline',e)}

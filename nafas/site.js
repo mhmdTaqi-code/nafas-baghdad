@@ -1,7 +1,7 @@
 import {facadeFit} from './facade-fit.js'
 import {finish} from './finishes.js'
 import {glass} from './kit.js'
-import {grove,batchVista} from './distance.js'
+import {grove,batchVista,projection} from './distance.js'
 import {finishGrade,gardenRoot} from './ground-fix.js'
 import {canopySupports} from './canopy-fix.js'
 import {rooftops} from './rooftops.js'
@@ -426,7 +426,10 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
  // Compile the real draw variants in parallel under the opening cover. These
  // proxies never render and allocate neither detail blocks nor GPU buffers.
  async function prime(camera){
-  if(!gpu.extensions.has('KHR_parallel_shader_compile'))return
+  if(!gpu.extensions.has('KHR_parallel_shader_compile')){
+   projection(scene,gpu,camera)
+   return
+  }
   const group=new T.Group(),geo=new T.BoxGeometry()
   for(const material of [glass,finish(scene,wood).plain]){
    const mesh=new T.InstancedMesh(geo,material,1)
@@ -435,7 +438,11 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
   group.add(new T.Mesh(geo,materials[2]),new T.Mesh(geo,oldTown.stock),new T.InstancedMesh(geo,paint,1))
   group.visible=false
   scene.add(group)
-  try{await gpu.compileAsync(scene,camera)}
+  try{
+   const ready=gpu.compileAsync(scene,camera)
+   projection(scene,gpu,camera,ready)
+   await ready
+  }
   finally{group.removeFromParent();geo.dispose()}
  }
  return {load,frame,wood,prepare,fly,prime,pending:streaming.pending,get furnitureVisible(){return furnitureVisible},get visibleWater(){return visibleWater}}

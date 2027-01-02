@@ -1,4 +1,4 @@
-import {sequence} from './distance.js'
+import {photographs,projection} from './distance.js'
 import * as T from 'three'
 import {edge} from './riveredge.js'
 import {shore,line} from './quay.js'
@@ -62,20 +62,25 @@ function screens(parent,images){
 // Billboards are disabled from above and from the Karkh pavement. High
 // views and crossings retain the actual 3D buildings all the way inland.
 function skyline(scene,redraw){
- const L=new T.TextureLoader(),amount={value:0},maps=[1,2,3,4].map(i=>({value:null}))
+ const amount={value:0},maps=[1,2,3,4].map(i=>({value:null}))
  const change=crossing()
  let sheets,layers,loading=false
  async function request(){
   loading=true
   try{
-   const tex=await sequence(maps,(v,i)=>L.loadAsync('data/karkh-'+(i+1)+'.webp'))
-   tex.forEach((t,i)=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;maps[i].value=t})
+   const tex=await photographs(scene,maps,(_,i)=>'data/karkh-'+(i+1)+'.webp',2)
+   tex.forEach((t,i)=>{maps[i].value=t})
    sheets=screens(scene,tex)
    sheets.visible=false
    redraw(false)
-   const image=(await sequence(['data/bank-detail.webp'],src=>L.loadAsync(src)))[0]
-   image.colorSpace=T.SRGBColorSpace;image.anisotropy=4
-   layers=relief(scene,image);layers.visible=false
+   const [image]=await photographs(scene,['data/bank-detail.webp'],src=>src,4)
+   const detail=relief(scene,image),context=projection(scene)
+   // Prepare the crossing shader off screen before publishing this layer.
+   coverage(detail,1,true);detail.visible=false
+   if(context?.gpu.extensions.has('KHR_parallel_shader_compile')){
+    await context.gpu.compileAsync(detail,context.camera,scene)
+   }
+   layers=detail
    redraw(false)
   }catch(e){console.warn('Using mapped Karkh blocks',e)}
  }

@@ -1,6 +1,6 @@
 // Looking upstream along the Rusafa bank. Keep the surveyed landmark line,
 // bridge decks, Qishla and book market in the original scene at every distance.
-import {sequence} from './distance.js'
+import {photographs} from './distance.js'
 import * as T from 'three'
 import {edge} from './riveredge.js'
 import {atlasMesh} from './relief.js'
@@ -66,14 +66,13 @@ function compose(scene,city,palms){
 }
 
 export function rusafa(scene,redraw){
- const loader=new T.TextureLoader(),atlas={value:null},amount={value:0}
+ const atlas={value:null},amount={value:0}
  const change=crossing()
  let layers,loading=false
  async function request(){
   loading=true
   try{
-   const [city,trees]=await sequence(['rusafa-elevations','bank-detail'],name=>loader.loadAsync('data/'+name+'.webp'))
-   for(const t of [trees,city]){t.colorSpace=T.SRGBColorSpace;t.anisotropy=4}
+   const [city,trees]=await photographs(scene,['rusafa-elevations','bank-detail'],name=>'data/'+name+'.webp',4)
    layers=compose(scene,city,trees);atlas.value=city
    redraw(false)
   }catch(e){console.warn('Using mapped Rusafa blocks',e)}

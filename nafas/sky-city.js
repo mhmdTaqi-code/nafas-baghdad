@@ -4,9 +4,9 @@ import * as T from 'three'
 // Bearing clockwise from the model's +Y axis. Calibrate the illustrated
 // horizon of each sector independently. Their top margins contain sky only.
 const sectors={east:.741,west:.785,centre:.733,north:.786}
-const arc=Math.PI/2,steps=64,loader=new T.TextureLoader()
+const arc=Math.PI/2,steps=64
 const pocket=matchMedia('(pointer:coarse)').matches
-export function cityView(scene,redraw,bankDistance=null){
+export function cityView(scene,redraw,bankDistance=null,photographs=null){
  const model=new T.Group()
  model.name='Baghdad · upper views'
  model.visible=false
@@ -19,7 +19,9 @@ export function cityView(scene,redraw,bankDistance=null){
   if(pending||performance.now()<retry)return
   pending=true
   try{
-   const maps=await sequence(order,id=>loader.loadAsync(new URL('./data/baghdad-'+id+'.webp',import.meta.url).href))
+   const url=id=>new URL('./data/baghdad-'+id+'.webp',import.meta.url).href
+   const maps=photographs?await photographs(scene,order,url,pocket?1:2)
+     :await sequence(order,id=>new T.TextureLoader().loadAsync(url(id)))
    for(let i=0;i<4;i++){
     const map=maps[i],next=maps[(i+1)%4]
     map.colorSpace=T.SRGBColorSpace

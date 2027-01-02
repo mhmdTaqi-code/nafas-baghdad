@@ -118,3 +118,34 @@ export function sequence(list,load){
   return job
  }))
 }
+
+// Decode and upload a panorama a strip at a time, not all four on the
+// first frame of the reflection. Retain bitmap pixels for context restore.
+const contexts=new WeakMap()
+export function projection(scene,gpu,camera,ready){
+ if(gpu)contexts.set(scene,{gpu,camera,ready})
+ return contexts.get(scene)
+}
+export function photographs(scene,list,source,anisotropy){
+ const normal=new T.TextureLoader()
+ return sequence(list,async (item,i)=>{
+  const url=source(item,i),context=projection(scene)
+  let texture
+  if(mobile&&context&&typeof createImageBitmap==='function'){
+   try{
+    const bitmap=await new T.ImageBitmapLoader()
+     .setOptions({imageOrientation:'flipY',premultiplyAlpha:'none'}).loadAsync(url)
+    texture=new T.Texture(bitmap);texture.needsUpdate=true
+   }catch{ /* Unsupported bitmap options use the standard loader below. */ }
+  }
+  texture??=await normal.loadAsync(url)
+  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=anisotropy
+  if(mobile&&context){
+   if(texture.image?.decode)await texture.image.decode().catch(()=>{})
+   // Avoid forcing a synchronous shader link while the scene is starting.
+   await context.ready
+   context.gpu.initTexture(texture)
+  }
+  return texture
+ })
+}

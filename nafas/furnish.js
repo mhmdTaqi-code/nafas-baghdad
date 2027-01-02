@@ -5,7 +5,7 @@ import {canopyFootings} from './canopy-fix.js'
 import {gallery} from './square.js'
 import {basement} from './basement.js'
 import {interiors} from './interiors.js'
-import {lampReflection,wallContacts} from './daylight.js'
+import {roomLight,wallContacts} from './daylight.js'
 // A single draw per material per wing. Keep the footprint test at human height.
 export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
  const pine=0xba8554,walnut=0x714530,arm=0x382a22,brass=0xc4a068,upholstery=0x406664
@@ -562,28 +562,9 @@ function localLight(scene,lights,obstacles,plain,wood,feet){
  canvas.width=canvas.height=768
  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas)
  texture.flipY=false
- const area=new T.Vector3(0,0,-333)
- const mats=new Set([plain])
- scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('Architecture '))mats.add(o.material)})
- for(const m of mats){
-  const compile=m.onBeforeCompile.bind(m),stock=m===plain
-  m.onBeforeCompile=p=>{
-   compile(p)
-   p.uniforms.nfArea={value:area};p.uniforms.nfLight={value:texture}
-   if(stock)detail(p,wood)
-   p.fragmentShader='uniform vec3 nfArea; uniform sampler2D nfLight;\n'+p.fragmentShader.replace('#include <opaque_fragment>',[
-    'vec3 roomCoord=survey-nfArea;',
-    'if(roomCoord.z>-.14&&roomCoord.z<3.94&&max(abs(roomCoord.x),abs(roomCoord.y))<23.9){',
-    'vec2 lamp=texture2D(nfLight,roomCoord.xy/48.+.5).rg;',
-    'float edgeFall=1.-smoothstep(18.,23.9,max(abs(roomCoord.x),abs(roomCoord.y)));',
-    'outgoingLight+=edgeFall*lamp.g*(diffuseColor.rgb*vec3(.43,.327,.212)+vec3(.012,.008,.006));',
-    'outgoingLight*=1.-edgeFall*lamp.r*.77*(1.-smoothstep(.02,.58,roomCoord.z));',
-    stock?'':lampReflection,
-    '}',
-    '#include <opaque_fragment>'
-   ].join('\n'))
-  }
- }
+ const field=roomLight(scene,plain,p=>detail(p,wood))
+ const area=field.area.value
+ field.map.value=texture
  return function update(pos){
   if(pos.z>23){area.z=-333;return}
   if(Math.abs(area.z+1.62-pos.z)<.5&&Math.hypot(pos.x-area.x,pos.y-area.y)<8)return

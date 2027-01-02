@@ -2,7 +2,7 @@ import {grove,batchVista} from './distance.js'
 import {finishGround,finishGrade,gardenRoot} from './ground-fix.js'
 import {canopySupports} from './canopy-fix.js'
 import {rooftops} from './rooftops.js'
-import {shadowRange,softEdge} from './daylight.js'
+import {shadowRange,softEdge,roomLight} from './daylight.js'
 import {pavementGL} from './paving.js'
 import * as T from 'three'
 import { MeshoptDecoder as decoder } from './decoder.js'
@@ -224,6 +224,7 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
  sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1280:2048)
  sun.shadow.bias=-.00008;sun.shadow.normalBias=.0;sun.shadow.radius=1.35
  const materials=[0,1,2,3,4,5,6].map(tag=>material(tag,shade,stone,wood))
+ roomLight(scene,materials[0])
  // A scene-only environment makes Three use the same low ambient level
  // for every material. Bind the existing filtered probe on both pane types.
  for(const i of [1,6]){

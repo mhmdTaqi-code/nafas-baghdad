@@ -1,4 +1,4 @@
-import {ShaderChunk} from 'three'
+import {ShaderChunk,Vector3} from 'three'
 
 // The walking sun window recentres every 6.9 m. Attenuate by observer
 // distance *before* that square can clip a shadow. At altitude use the
@@ -95,4 +95,30 @@ export function wallContacts(scene,ctx,area){
   ctx.lineWidth=w;ctx.strokeStyle=color;ctx.stroke()
  }
  ctx.restore()
+}
+
+// The architecture shader may already be cached when a phone first enters
+// a room. Install its light field before the first render, then connect the
+// local canvas without recompiling the district or loading its furnishings.
+const fields=new WeakMap()
+export function roomLight(scene,material,decorate){
+ if(!fields.has(scene))fields.set(scene,{area:{value:new Vector3(0,0,-333)},map:{value:null}})
+ const field=fields.get(scene),compile=material.onBeforeCompile.bind(material)
+ material.onBeforeCompile=p=>{
+  compile(p)
+  p.uniforms.nfArea=field.area;p.uniforms.nfLight=field.map
+  if(decorate)decorate(p)
+  p.fragmentShader='uniform vec3 nfArea; uniform sampler2D nfLight;\n'+p.fragmentShader.replace('#include <opaque_fragment>',[
+   'vec3 roomCoord=survey-nfArea;',
+   'if(roomCoord.z>-.14&&roomCoord.z<3.94&&max(abs(roomCoord.x),abs(roomCoord.y))<23.9){',
+   'vec2 lamp=texture2D(nfLight,roomCoord.xy/48.+.5).rg;',
+   'float edgeFall=1.-smoothstep(18.,23.9,max(abs(roomCoord.x),abs(roomCoord.y)));',
+   'outgoingLight+=edgeFall*lamp.g*(diffuseColor.rgb*vec3(.43,.327,.212)+vec3(.012,.008,.006));',
+   'outgoingLight*=1.-edgeFall*lamp.r*.77*(1.-smoothstep(.02,.58,roomCoord.z));',
+   decorate?'':lampReflection,
+   '}',
+   '#include <opaque_fragment>'
+  ].join('\n'))
+ }
+ return field
 }

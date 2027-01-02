@@ -140,7 +140,11 @@ export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,gl
  for(const y of [-1.15,-5.14,-9.05]){plant(-5.3,y);sofa(-3.7,y,-q)}
  for(const x of [-2.5,.9,3.75])plant(x,-.58)
  z=12.8
- for(const x of [9,14,19,24,29,34,39]){plant(x,2.73);sofa(x,1.51,pi)}
+ // The parapet angles inwards at the last two seating bays.
+ for(const x of [9,14,19,24,29,34,39]){
+  const y=1.51-.056*Math.max(0,x-29)
+  plant(x,y+1.22);sofa(x,y,pi)
+ }
  screen(15.67,-9.65,5.6,q)
  for(const x of [18.5,22.8,27.27,31.1])for(const y of [-5.78,-10.8])lamp(x,y,2.36,q)
  for(let j=0;j<6;j++)for(const y of [-5.43,-6.49,-9.17,-10.23,-11.29,-12.35])chair(18.51+j*1.82,y,q)

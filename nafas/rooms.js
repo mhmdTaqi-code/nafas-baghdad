@@ -42,8 +42,8 @@ export const rooms = [
   {id:'books', ar:'متجر الألعاب والكتب', en:'Toys & books', x:265, y:-89, angle:0.04, plan:'plate5', level:0},
   {id:'restaurant', ar:'مطعم الفناء', en:'Courtyard restaurant', x:348, y:-22, angle:0.16, plan:'basement', level:-4},
   {id:'reading', ar:'قاعة المطالعة', en:'Reading room', x:398, y:-19, angle:-2.98, plan:'basement', level:-4},
-  {id:'seminar', ar:'قاعة المحاضرات السفلى', en:'Lower lecture hall', x:405.36, y:-24.22, angle:.70, pitch:-.111, plan:'basement', level:-4},
-  {id:'collection', ar:'ركن التراث', en:'Heritage corner', x:409.06, y:-19.08, angle:2.57, pitch:-.10, plan:'basement', level:-4},
+  {id:'seminar', ar:'قاعة المحاضرات السفلى', en:'Lower lecture hall', x:406.26, y:-24.82, angle:.70, pitch:-.111, plan:'basement', level:-4},
+  {id:'collection', ar:'ركن التراث', en:'Heritage corner', x:409.06, y:-18.68, angle:2.57, pitch:-.10, plan:'basement', level:-4},
   {id:'library', ar:'المكتبة وقاعة القراءة', en:'Library & reading room', x:405, y:-3, angle:-1.57, plan:'library', level:4},
   {id:'lectures', ar:'قاعة المحاضرات والندوات', en:'Lecture & seminar hall', x:348.63, y:3.5, angle:.01, plan:'library', level:4},
   {id:'arts', ar:'معرض الفنون التشكيلية', en:'Fine arts gallery', x:345, y:-15, angle:0.2, plan:'library', level:4},
@@ -54,5 +54,5 @@ export const rooms = [
   {id:'garden', ar:'حديقة السطح', en:'Roof garden', x:348, y:4, angle:0.1, plan:'garden', level:12},
   {id:'cinema', ar:'قاعة العرض السينمائي', en:'Screening room', x:377, y:-3, angle:-1.44, plan:'garden', level:12},
   {id:'salon', ar:'الصالون الأدبي', en:'Literary salon', x:411.62, y:-8.83, angle:2.455, pitch:-.056, plan:'salon', level:16},
-  {id:'panorama', ar:'قاعة البانوراما', en:'Panorama hall', x:411.84, y:-1.28, angle:.125, pitch:-.032, plan:'panorama', level:20},
+  {id:'panorama', ar:'قاعة البانوراما', en:'Panorama hall', x:403.33, y:.50, angle:-1.20, pitch:-.164, plan:'panorama', level:20},
 ]

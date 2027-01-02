@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {edge} from './riveredge.js'
 import {shore} from './quay.js'
+import {rusafaDepth} from './horizon.js'
 import {cityView} from './sky-city.js'
 
 // The two images have different photographed horizon lines. Statistics are
@@ -41,19 +42,21 @@ function build(maps){
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geometry.setAttribute('overlap',new T.Float32BufferAttribute(margin,1))
   const m=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.43,toneMapped:false,fog:false})
-  m.customProgramCacheKey=()=>'city-azimuth-1'
+  m.customProgramCacheKey=()=>'city-azimuth-2'
   m.onBeforeCompile=p=>{
-   p.vertexShader='attribute float overlap; varying float seam; varying float distant;\n'+p.vertexShader.replace('#include <begin_vertex>',`
+   p.vertexShader='attribute float overlap; varying float seam; varying float distant; varying float elevation;\n'+p.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     seam=overlap;
     vec3 world=(modelMatrix*vec4(position,1.)).xyz;
+    elevation=world.z;
     float toward=length(cameraPosition.xy-world.xy);
     distant=smoothstep(88.,385.,toward);
    `)
-   p.fragmentShader='varying float seam; varying float distant;\n'+p.fragmentShader.replace('#include <map_fragment>',`
+   p.fragmentShader='varying float seam; varying float distant; varying float elevation;\n'+p.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     // A staggered solid splice. Do not blend the next facade through it.
-    if(seam<.012+.006*sin(vMapUv.y*192.))discard;
+    // The street-level panorama is scenery above the low roofs only.
+    if(elevation<2.8||seam<.012+.006*sin(vMapUv.y*192.))discard;
     float dust=.068+.124*distant+.073*smoothstep(.24,.68,vMapUv.y);
     diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.99,.955,.91),vec3(.555,.579,.593),dust);
    `)
@@ -66,14 +69,7 @@ function build(maps){
 }
 
 export function rooftops(scene,redraw){
- const overhead=cityView(scene,redraw,({x,y},dx,dy,r)=>{
-  const X=x+dx*r,Y=y+dy*r
-  if(Y>edge(X)+32)return r
-  // Aggregate along a ray so neither the Karkh embankment nor the Tigris is occluded.
-  let far=r
-  while(far<1150&&y+dy*far>shore(x+dx*far)-56)far+=8
-  return far
- })
+ const overhead=cityView(scene,redraw,rusafaDepth)
  const L=new T.TextureLoader()
  let started=false,ring
  async function load(){

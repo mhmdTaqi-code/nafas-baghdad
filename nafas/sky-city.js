@@ -10,7 +10,7 @@ export function cityView(scene,redraw,bankDistance=null){
  model.name='Baghdad · upper views'
  model.visible=false
  scene.add(model)
- const order=bankDistance?['centre','east','north','west']:['north','east','centre','west']
+ const order=['centre','east','north','west']
  const phase=bankDistance?-.127:.128
  const dusk={value:0}
  let pending=false,retry=0,anchor=null
@@ -23,40 +23,43 @@ export function cityView(scene,redraw,bankDistance=null){
     const map=maps[i],next=maps[(i+1)%4]
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=pocket?1:2
-    const g=new T.BufferGeometry(),ix=[],uv=[]
+    const g=new T.BufferGeometry(),ix=[]
     for(let j=0;j<=steps;j++){
-     uv.push(j/steps,0,j/steps,1)
-     const k=j*2
-     if(j)ix.push(k-2,k,k+1,k-2,k+1,k-1)
+     const k=j*3
+     if(j)for(const t of [k,k+1])ix.push(t-3,t,t+1,t-3,t+1,t-2)
     }
-    g.setAttribute('position',new T.BufferAttribute(new Float32Array((steps+1)*6),3))
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix)
+    g.setAttribute('position',new T.BufferAttribute(new Float32Array((steps+1)*9),3))
+    g.setIndex(ix)
     const mat=new T.ShaderMaterial({
-     uniforms:{imageA:{value:map},imageB:{value:next},line:{value:new T.Vector2(sectors[order[i]],sectors[order[(i+1)%4]])},dusk},
+     uniforms:{axis:{value:i*arc+phase},imageA:{value:map},imageB:{value:next},line:{value:new T.Vector2(sectors[order[i]],sectors[order[(i+1)%4]])},dusk},
      side:T.DoubleSide,depthWrite:true,transparent:true,forceSinglePass:true,toneMapped:false,
      vertexShader:`
       varying vec3 relative;
-      varying float along;
       void main(){
-       along=uv.x;
        vec4 world=modelMatrix*vec4(position,1.);
        relative=world.xyz-cameraPosition;
        gl_Position=projectionMatrix*viewMatrix*world;
       }`,
      fragmentShader:`
       varying vec3 relative;
-      varying float along;
       uniform sampler2D imageA, imageB;
       uniform float dusk;
       uniform vec2 line;
+      uniform float axis;
       void main(){
        float slope=atan(relative.z,length(relative.xy));
        float sky=smoothstep(.064,.139,slope);
        if(sky>.999)discard;
-       // At lower windows use just the distant portion. Keep the skyline
-       // at eye level as the lift changes floor. Draw opaque roofs all the
-       // way down to the surveyed neighbourhood.
+       // Never paint on the street, traffic or river. Restrict the transition
+       // to the distant lower storeys, leaving the skyline itself opaque.
+       float altitude=relative.z+cameraPosition.z;
+       if(altitude<=2.8)discard;
+       float high=smoothstep(90.,190.,cameraPosition.z);
+       float foot=smoothstep(2.8,max(10.5,cameraPosition.z*mix(.215,.44,high)),altitude);
        float t=1.34*slope/(1.+.745*max(0.,-slope));
+       // True bearing keeps the texture stable as the radius follows a bend.
+       float delta=atan(relative.x,relative.y)-axis;
+       float along=mod(delta+3.14159265,6.28318531)*.636619772-1.5;
        float u=.952*along+.048;
        vec3 c=texture2D(imageA,vec2(u,line.x+t)).rgb;
        if(u>.952){
@@ -66,8 +69,9 @@ export function cityView(scene,redraw,bankDistance=null){
         c=mix(c,b,smoothstep(edge-feather,edge+feather,u));
        }
        c=mix(c,vec3(.58,.65,.73),.046+.067*smoothstep(-.3,.02,slope));
+       c=mix(c,vec3(.57,.514,.453),high*(1.-foot)*.25);
        c*=mix(vec3(1.),vec3(.89,.588,.447),dusk);
-       gl_FragColor=vec4(c,1.-sky);
+       gl_FragColor=vec4(c,(1.-sky)*foot);
        #include <colorspace_fragment>
       }`
     })
@@ -84,18 +88,23 @@ export function cityView(scene,redraw,bankDistance=null){
   }
  }
  function project(eye){
-  anchor=eye.clone()
-  // A stationary shell gives parallax to the nearer buildings and rows
-  // of palms. Push it all the way behind the water in river directions.
-  const radius=bankDistance?98:Math.max(157,eye.z*.866)
+  if(!anchor)anchor=eye.clone()
+  else anchor.copy(eye)
+  // The higher the viewpoint the farther away the roofs meet the skyline.
+  // Leave the complete street grid in view looking down from the tower.
+  const radius=bankDistance?146:395+165*T.MathUtils.smoothstep(eye.z,72,200)
   for(let i=0;i<4;i++){
    const p=model.children[i].geometry.attributes.position
    for(let j=0;j<=steps;j++){
     const a=(i-.5+j/steps)*arc+phase,dx=Math.sin(a),dy=Math.cos(a)
     const r=bankDistance?bankDistance(eye,dx,dy,radius):radius
-    const x=eye.x+r*dx,y=eye.y+r*dy
-    p.setXYZ(2*j,x,y,-5)
-    p.setXYZ(2*j+1,x,y,eye.z+.20*r)
+    // Flare the bottom past the built foreground. The third ring lets the
+    // street continue towards its vanishing point even on a steep look down.
+    // Keep the lower ray steeper than the middle ray even from the roof.
+    const base=Math.max(r,Math.min(1.72*r,bankDistance?255:Math.max(555,eye.z*4.26)))
+    p.setXYZ(3*j,base*dx,base*dy,2.8)
+    p.setXYZ(3*j+1,r*dx,r*dy,Math.max(7,eye.z*.66))
+    p.setXYZ(3*j+2,r*dx,r*dy,eye.z+.20*r)
    }
    p.needsUpdate=true
   }
@@ -105,7 +114,8 @@ export function cityView(scene,redraw,bankDistance=null){
   model.visible=active&&model.children.length===4
   if(!model.visible)return false
   dusk.value=evening?1:0
-  if(!anchor||Math.abs(eye.z-anchor.z)>3||Math.hypot(eye.x-anchor.x,eye.y-anchor.y)>(bankDistance?30:55))project(eye)
+  model.position.set(eye.x,eye.y,0)
+  if(!anchor||Math.abs(eye.z-anchor.z)>.35||(bankDistance&&Math.hypot(eye.x-anchor.x,eye.y-anchor.y)>.65))project(eye)
   return true
  }
 }

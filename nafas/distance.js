@@ -96,6 +96,7 @@ export async function batchVista(scene,meshes){
   }
   g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingBox();g.computeBoundingSphere()
   const mesh=new T.Mesh(g,source.material)
+  mesh.matrixAutoUpdate=false
   mesh.name='Overview '+source.name
   mesh.visible=false;mesh.castShadow=source.castShadow;mesh.receiveShadow=source.receiveShadow
   mesh.customDepthMaterial=source.customDepthMaterial

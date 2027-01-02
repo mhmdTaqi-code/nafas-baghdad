@@ -6,6 +6,7 @@ import {gallery} from './square.js'
 import {basement} from './basement.js'
 import {interiors} from './interiors.js'
 import {finish} from './finishes.js'
+import {photographs} from './distance.js'
 import {wallContacts} from './daylight.js'
 // A single draw per material per wing. Keep the footprint test at human height.
 export function furnish(...args){
@@ -163,7 +164,7 @@ export function* fitRooms(scene,plan=null,wood=null,redraw=()=>{}){
  // Share the six architectural prints across all display frames. Trim
  // the UVs to the mat opening so wide views never stretch vertically.
  const prints=[['court',753],['square',761],['lane',715],['site',350],['terrace',408],['hall',878]]
- const printMaterials=new Map(),loader=new T.TextureLoader()
+ const printMaterials=new Map()
  function art(x,y,z,a=0,w=1.5,h=1,projection=false){
   if(plan){plan.art.push([x,y,z,a,w,h]);return}
   box(x,y,z,w,.084,h,projection?0x243337:brass,a)
@@ -443,11 +444,10 @@ export function* fitRooms(scene,plan=null,wood=null,redraw=()=>{}){
   delete mat.userData.src
   printing=true
   const release=()=>{printing=false;redraw()}
-  loader.load(src,map=>{
-   map.colorSpace=T.SRGBColorSpace;map.anisotropy=2
+  photographs(scene,[src],url=>url,2).then(([map])=>{
    mat.color.set(0xffffff);mat.map=map;mat.needsUpdate=true
    release()
-  },undefined,()=>{
+  },()=>{
    release()
    setTimeout(()=>{mat.userData.src=src;redraw()},8000)
   })

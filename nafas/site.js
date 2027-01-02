@@ -1,6 +1,7 @@
 import {facadeFit} from './facade-fit.js'
 import {finish} from './finishes.js'
 import {glass} from './kit.js'
+import {coverage} from './shoreline.js'
 import {grove,batchVista,projection} from './distance.js'
 import {finishGrade,gardenRoot} from './ground-fix.js'
 import {canopySupports} from './canopy-fix.js'
@@ -193,7 +194,10 @@ async function decode(file,scene,mats,meshes,progress,background=false){
   g.setIndex(new T.BufferAttribute(ix,1))
   g.boundingBox=new T.Box3(new T.Vector3(...min),new T.Vector3(...max))
   g.boundingSphere=new T.Sphere(new T.Vector3(...center),radius)
-  const mesh=new T.Mesh(g,mats[tag===7||tag===8?0:tag]);mesh.name=['Architecture','Glazing','Khatam','Rusafa','Basin','Abbasid brick','Recessed panes','Carving','Fine joinery'][tag]+' '+ox+' '+oy
+  const mesh=new T.Mesh(g,mats[tag===7||tag===8?0:tag])
+  // Position buffers are already in survey coordinates, even on swaps.
+  mesh.matrixAutoUpdate=false
+  mesh.name=['Architecture','Glazing','Khatam','Rusafa','Basin','Abbasid brick','Recessed panes','Carving','Fine joinery'][tag]+' '+ox+' '+oy
   mesh.userData.cell={ox,oy,tag,occluders,key:ox*10000+oy*10+tag};mesh.castShadow=tag!==1&&tag!==4;mesh.receiveShadow=true;mesh.visible=false;scene.add(mesh);meshes.push(mesh)
   ++k
   if(performance.now()-t>5){progress(k/meta.batches.length);await tick();t=performance.now()}
@@ -230,6 +234,8 @@ async function garden(trees,scene,name='Rusafa gardens'){
 }
 export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
  const mobile=matchMedia('(pointer:coarse)').matches
+ // Avoid forcing every unmoved mesh to recompose its transform per draw.
+ scene.matrixAutoUpdate=false
  const startup=overviewOnly?data('vista').catch(()=>{overviewOnly=false;return data('horizon')}):data('horizon')
  const panorama=rooftops(scene,redraw)
  const quayside=poet(scene),square=rusafi(scene),oldTown=historic(scene,redraw),landmarks=civic(scene),fronts=streets(scene,redraw)
@@ -360,7 +366,14 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
  const ribs=joinery(async name=>(await detailed(name))[0],()=>redraw(false))
  const trees=await foliage,water=(await river).river3d(scene,materials[4],stone,redraw)
  const outskirts=await far;outskirts.children.forEach(o=>{o.castShadow=true});progress(.92)
+ // Install both bank masks before the first parallel compilation. Delaying
+ // them until photos arrive would re-link the occupied buildings on a turn.
+ for(const bank of [outskirts.userData.east,outskirts.userData.west])coverage(bank,0,false)
  const edgeGarden=await garden(outskirts.userData.edgeTrees,scene,'district')
+ for(const fixed of [outskirts,trees,edgeGarden]){
+  fixed.updateMatrixWorld(true)
+  fixed.traverse(o=>{o.matrixAutoUpdate=false})
+ }
  const gardenView=grove(trees,mobile),edgeView=grove(edgeGarden,mobile)
  let prev=0,visibleWater=false,furnitureVisible
  function lightWindow(center,radius){

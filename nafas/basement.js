@@ -51,7 +51,7 @@ export function basement({box,seat,bookcase,table,planter,light,art,disc,cube,pl
   }
   B(14.23,-7.19,1.606,.225,5.16,3.19,nut,0,true)
   B(14.091,-7.19,1.856,.068,4.44,2.38,0x292724)
-  B(14.049,-7.19,1.856,.031,4.32,2.25,0xeae4d7)
+  art(...xy(13.982,-7.11),z+1.856,a-q,3.76,2.245,true)
   B(13.759,-9.51,.517,.551,.803,1.034,oak,0,true)
   B(13.75,-9.51,1.064,.622,.864,.061,nut)
   for(const u of [9.15,12.02])lamp(...xy(u,-7.58),a+q,4.31)
@@ -64,7 +64,7 @@ export function basement({box,seat,bookcase,table,planter,light,art,disc,cube,pl
   make(0,0,.908,.816,.816,.064,brass)
   make(0,0,.987,.868,.868,.102,ivory)
   for(let k=-6;k<=6;k++)make(k*.059,-.408,.49,.032,.03,.75,oak)
-  make(0,-.439,.76,.352,.015,.114,bronze)
+  make(0,-.429,.76,.352,.035,.114,bronze)
   make(0,-.449,.768,.182,.008,.015,brass)
   const h=[.547,.667,.491][i]
   make(0,0,1.036,.433,.433,.072,bronze,false,disc)
@@ -100,6 +100,23 @@ export function basement({box,seat,bookcase,table,planter,light,art,disc,cube,pl
    }
   }
   lamp(393.25,-6.9,a+q,2.13)
+  // The two banks of five low stacks sit between the east columns.
+  // Each bank faces across the lamp aisle, clear of the stair landing.
+  const stacks=local(348,9.3,a)
+  for(const s of [-1,1]){
+   const u=62.28+s*1.89
+   box(...stacks(u,-3.82),z+.46,.722,4.26,.92,nut,a,true)
+   box(...stacks(u,-3.82),z+.951,.833,4.329,.069,ivory,a)
+   for(let i=0;i<5;i++){
+    const v=-2.124-i*.848
+    for(const h of [.296,.674]){
+     box(...stacks(u-.386*s,v),z+h,.058,.799,.348,oak,a)
+     box(...stacks(u-.427*s,v),z+h,.031,.201,.086,brass,a)
+     box(...stacks(u-.449*s,v),z+h,.016,.163,.051,ivory,a)
+    }
+   }
+  }
+  lamp(...stacks(62.28,-3.79),a+q,3.78)
   // Place benches along the closed flanks. The western two kiosks
   // face across the hall, the third opens into the south corridor.
   for(const [x,y,r,offset,sides] of [[347.692,6.489,a+q,2.41,[-1]],[348.549,13.64,a+q,2.12,[-1]],[383.89,-13.269,a,2.41,[-1,1]]]){

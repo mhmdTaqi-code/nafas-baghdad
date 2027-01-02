@@ -4,7 +4,7 @@ import {atlasBounds} from './alignment.js'
 export const districtMap={id:'plan',src:'data/plan.webp',bounds:atlasBounds,diameter:85}
 const sheets=new Map(),ground=[]
 function define(id,ar,en,z,bounds,diameter,areas=[]){
- const sheet={id,ar,en,z,bounds,diameter,src:'data/floor-'+id+'.webp',areas}
+ const sheet={id,ar,en,z,bounds,diameter,src:'data/floor-'+id+'.webp'+(id.startsWith('level')?'?v=111':''),areas}
  sheets.set(id,sheet)
  if(areas.length)ground.push(sheet)
 }

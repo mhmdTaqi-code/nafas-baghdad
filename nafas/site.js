@@ -1,3 +1,5 @@
+import {finishGround,finishGrade,gardenRoot} from './ground-fix.js'
+import {canopySupports} from './canopy-fix.js'
 import {rooftops} from './rooftops.js'
 import {shadowRange,softEdge} from './daylight.js'
 import {pavementGL} from './paving.js'
@@ -27,6 +29,7 @@ async function data(key){
 }
 export async function walkGrid(key='walk'){
  const {buf,meta,at}=await data(key),Z=new Int16Array(buf.slice(at)),{w,h,x0,y0,r}=meta
+ if(key==='walk')finishGrade(meta,Z)
  function floor(x,y){
   const a=Math.round((x-x0)*r),b=Math.round((y-y0)*r)
   return a<0||a>=w||b<0||b>=h?-328:Z[a+w*b]*.01
@@ -133,12 +136,15 @@ async function decode(file,scene,mats,meshes,progress){
  let cursor=at,t=performance.now(),k=0
  const colors=meta.palette.map(([,r,g,b])=>new T.Color().setRGB(r/255,g/255,b/255,T.SRGBColorSpace).multiplyScalar(255))
  for(const [ox,oy,tag,step,n,count,vl,il] of meta.batches){
-  const v=new Int16Array(4*n),ix=n<65536?new Uint16Array(count):new Uint32Array(count)
+  let v=new Int16Array(4*n),ix=n<65536?new Uint16Array(count):new Uint32Array(count)
   decoder.decodeVertexBuffer(new Uint8Array(v.buffer),n,8,new Uint8Array(buf,cursor,vl));cursor+=vl
   decoder.decodeIndexBuffer(new Uint8Array(ix.buffer),count,ix.BYTES_PER_ELEMENT,new Uint8Array(buf,cursor,il));cursor+=il
+  const finish=finishGround(ox,oy,tag,step,v,ix)
+  if(finish)[v,ix]=finish
+  const size=v.length/4
   const occluders=walls(tag,ox,oy,step,v,ix)
-  const pts=new Float32Array(n*3),rgb=new Uint8Array(n*3)
-  for(let i=0;i<n;i++){
+  const pts=new Float32Array(size*3),rgb=new Uint8Array(size*3)
+  for(let i=0;i<size;i++){
    const j=i*3,u=i*4,c=colors[v[u+3]]
    pts[j]=ox+v[u]/step;pts[j+1]=oy+v[u+1]/step;pts[j+2]=v[u+2]/500
    rgb[j]=Math.round(c.r);rgb[j+1]=Math.round(c.g);rgb[j+2]=Math.round(c.b)
@@ -148,14 +154,14 @@ async function decode(file,scene,mats,meshes,progress){
   g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
   if(tag===2&&meta.screen){
    const {width,height,rate,rects}=meta.screen,[dx,dy]=rects[ox*65536+oy]
-   const uv=new Float32Array(n*2)
-   for(let j=0;j<n;j++){
+   const uv=new Float32Array(size*2)
+   for(let j=0;j<size;j++){
     uv[2*j]=(pts[3*j]*rate+dx)/width
     uv[2*j+1]=(pts[3*j+1]*rate+dy)/height
    }
    g.setAttribute('uv',new T.BufferAttribute(uv,2))
   }
-  const normals=new Int8Array(n*3);for(let j=2;j<normals.length;j+=3)normals[j]=127
+  const normals=new Int8Array(size*3);for(let j=2;j<normals.length;j+=3)normals[j]=127
   g.setAttribute('normal',new T.BufferAttribute(normals,3,true))
   g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingBox();g.computeBoundingSphere()
   const mesh=new T.Mesh(g,mats[tag===7||tag===8?0:tag]);mesh.name=['Architecture','Glazing','Khatam','Rusafa','Basin','Abbasid brick','Recessed panes','Carving','Fine joinery'][tag]+' '+ox+' '+oy
@@ -168,7 +174,8 @@ async function garden(trees,scene,name='Rusafa gardens'){
  const group=new T.Group();group.name=name
  const box=new T.BoxGeometry(1,1,6).translate(0,0,3);box.computeBoundingBox()
  const clusters=new Map(),dummy=new T.Object3D()
- for(const v of trees){
+ for(const raw of trees){
+  const v=gardenRoot(raw)
   const [x,y]=v,key=(x>>6)+':'+(y>>6)+':'+(v[5]??0)
   if(!clusters.has(key))clusters.set(key,[])
   clusters.get(key).push(v)
@@ -268,6 +275,7 @@ export async function build(gpu,scene,progress,full,redraw){
   return ground
  }
  const streaming=stream(blocks,coarse,detailed,redraw,mobile)
+ canopySupports(scene)
  const ribs=joinery(async name=>(await detailed(name))[0],()=>redraw(false))
  const trees=await foliage,water=(await river).river3d(scene,materials[4],stone,redraw)
  const outskirts=await far;outskirts.children.forEach(o=>{o.castShadow=true});progress(.92)

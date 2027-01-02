@@ -193,10 +193,16 @@ function shops(f,k,sg,stonework,timber){
  const n=Math.max(.13,Math.min(.317,w*.063))
  // Face treatment stays outside the blank study elevations. The surveyed
  // hotel and centre entrances are separate components with sliding leaves.
- box(0,-.04,lintel*.49,L,.116,lintel+.15,0x382b22)
+ // Recess the dark backing behind both stone end returns. At the outside
+ // corners equal widths put the two different finishes on the very same face.
+ box(0,-.04,lintel*.49,L-n,.116,lintel+.15,0x382b22)
  for(let j=0;j<=count;j++){
   const x=w*(j-.5*count)+(j===0?n*.5:j===count?-n*.5:0)
-  box(x,-inset*.54,head*.5-.026,n,inset*1.08,head+.24,stonework)
+  box(x,-inset*.54+.012,head*.5-.026,n,inset*1.08+.024,head+.24,stonework)
+  if(road===1){
+   box(x,-inset*.56,head-.126,n+.04,inset*1.19,.127,stonework)
+   box(x,-inset*.56,.382,n+.026,inset*1.18,.073,stonework)
+  }
   box(x,-inset*.57,.118,n+.037,inset*1.17,.467,0x8b7960)
  }
  for(let b=0;b<count;b++){

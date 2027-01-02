@@ -1,4 +1,7 @@
+import {groundHall} from './heritage-hall.js'
 import * as T from 'three'
+import {easedBlock,weave} from './craft.js'
+import {canopyFootings} from './canopy-fix.js'
 import {gallery} from './square.js'
 import {basement} from './basement.js'
 import {interiors} from './interiors.js'
@@ -25,11 +28,24 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
  leaf.setIndex([...blade,...blade.slice().reverse()])
  leaf=leaf.toNonIndexed();leaf.computeVertexNormals()
  const feet=[]
+ const pad=easedBlock(true),board=easedBlock(false)
+ const rug=new T.MeshStandardMaterial({roughness:.96})
+ const rugFace=new T.PlaneGeometry()
+ const leg=cube.clone()
+ const legPos=leg.attributes.position
+ for(let i=0;i<legPos.count;i++)if(legPos.getZ(i)<0){
+  legPos.setXY(i,.69*legPos.getX(i),.69*legPos.getY(i))
+ }
+ leg.computeVertexNormals()
+ function carpet(x,y,z,w,d,a=0){
+  if(!plan)box(x,y,z+.009,w,d,1,0xffffff,a,false,rugFace,rug)
+ }
  const v=new T.Object3D(),c=new T.Color()
  const cell=(x,y)=>Math.floor(x/5)*10000+Math.floor(y/5)
  const p=(x,y,a,u,w)=>[x+Math.cos(a)*u-Math.sin(a)*w,y+Math.sin(a)*u+Math.cos(a)*w]
- function obstacle(x,y,z,w,d,h,a){
+ function obstacle(x,y,z,w,d,h,a,surveyed=false){
   const bound=.5*Math.hypot(w,d)+.32,b={x,y,l:z-h*.5,u:z+h*.5,w:w*.5+.22,d:d*.5+.22,c:Math.cos(a),s:Math.sin(a)}
+  if(surveyed)b.surveyed=true
   obstacles.push(b)
   for(let i=Math.floor((x-bound)/5);i<=Math.floor((x+bound)/5);i++)
    for(let j=Math.floor((y-bound)/5);j<=Math.floor((y+bound)/5);j++){
@@ -48,6 +64,7 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   return false
  }
  function box(x,y,z,w,d,h,color,a=0,solid=false,g=cube,m=plain,tilt=0){
+  if(g===cube&&textiles.has(color)&&Math.min(w,d,h)>.068)g=pad
   if(solid)obstacle(x,y,z,w,d,h,a)
   if(plan&&g!==leaf&&w>.037&&d>.037&&Math.max(w,d)>.185&&m!==glow)
    (plan.parts??=[]).push({x,y,z,w,d,h,color,a,round:g===cyl||g.type==='CylinderGeometry'||g.type==='LatheGeometry'})
@@ -66,44 +83,60 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
  function seat(x,y,z,a=0){
   const at=(u,v,...args)=>box(...p(x,y,a,u,v),...args)
   for(const u of [-.214,.214])for(const v of [-.19,.19]){
-   at(u,v,z+.209,.044,.044,.418,walnut,a)
+   at(u,v,z+.213,.049,.049,.414,walnut,a,false,leg)
+   at(u,v,z+.022,.036,.036,.044,brass,a)
    feet.push([...p(x,y,a,u,v),z,.146])
   }
-  at(0,0,z+.424,.52,.49,.068,walnut,a,true)
-  at(0,0,z+.479,.49,.47,.067,upholstery,a)
-  for(const u of [-.212,.212])at(u,-.217,z+.551,.041,.044,.25,walnut,a)
-  at(0,-.231,z+.765,.5,.052,.317,pine,a)
-  at(0,-.186,z+.762,.464,.054,.269,upholstery,a)
+  at(0,0,z+.417,.52,.49,.06,walnut,a,true,board)
+  at(0,.012,z+.474,.496,.457,.082,upholstery,a,false,pad)
+  for(const u of [-.212,.212])at(u,-.217,z+.561,.041,.044,.264,walnut,a)
+  at(0,-.231,z+.765,.5,.055,.317,pine,a,false,board)
+  at(0,-.188,z+.762,.464,.067,.269,upholstery,a,false,pad)
+  at(0,-.261,z+.782,.359,.01,.013,brass,a)
  }
  function table(x,y,z,a=0,w=2,d=1){
-  box(x,y,z+.727,w,d,.06,pine,a,true)
+  box(x,y,z+.727,w,d,.06,pine,a,true,board)
+  box(x,y,z+.696,w-.027,d-.027,.009,brass,a)
   box(x,y,z+.673,w-.13,d-.1,.058,walnut,a)
   for(const i of [-1,1])for(const j of [-1,1]){
    const foot=p(x,y,a,i*(w*.5-.13),j*(d*.5-.11))
-   box(...foot,z+.335,.055,.055,.67,arm,a)
+   box(...foot,z+.351,.069,.069,.642,walnut,a,false,leg)
+   box(...foot,z+.035,.051,.051,.07,brass,a)
    feet.push([...foot,z,.19])
   }
  }
  const linen=[0x84623f,0xbd905c,0x246160,0x524839,0x5c6c6e,0xe0d0a7,0x9f462a,0xb99a7d,0x474334,0x776753]
  function bookcase(x,y,z,a=0,width=2.3){
   const at=(u,v,...args)=>box(...p(x,y,a,u,v),...args)
-  at(0,.147,z+1.075,width,.048,2.15,walnut,a)
+  at(0,.147,z+1.075,width-.106,.048,2.15,walnut,a)
   obstacle(x,y,z+1.075,width,.34,2.15,a)
   for(const u of [-1,1])at(u*(width/2-.027),0,z+1.075,.054,.34,2.15,pine,a)
+  at(0,0,z+.018,width-.106,.324,.036,walnut,a)
+  at(0,0,z+2.151,width+.025,.374,.052,pine,a,false,board)
+  at(0,-.175,z+2.102,width-.106,.012,.012,brass,a)
   for(let i=0;i<=6;i++){
-   at(0,0,z+.05+i*.344,width,.34,.04,pine,a)
+   at(0,-.023,z+.05+i*.344,width-.106,.300,.04,pine,a)
    if(!i||plan)continue
    const n=Math.floor((width-.14)/.079)
    for(let j=0;j<n;j++){
     const k=Math.abs(31*j+59*i+Math.round(5*x+y)+13*(j%7)**2)
     const h=.196+(k%13)*.008,u=(j+.5-n/2)*.079
-    at(u,-.018-(k%4)*.003,z+.070+(i-1)*.344+h/2,.075,.255,h,linen[k%10],a,false,book)
+    // Replace one spine per bay with a full-depth upright. Recess
+    // some spines and leave room for a short horizontal stack.
+    if(j===Math.floor(n/2)){
+     at(u,-.025,z+.05+(i-.5)*.344,.069,.300,.305,pine,a)
+    }else if((i+Math.floor(x))%3===0&&j>=n-5&&n>=14){
+     if(j===n-5)for(let q=0;q<3;q++){
+      at(u+.121,-.005,z+.095+(i-1)*.344+q*.05,.278-q*.014,.245,.05,linen[(k+q)%10],a)
+     }
+    }else at(u,-.018-(k%4)*.006,z+.070+(i-1)*.344+h/2,.075,.255,h,linen[k%10],a,false,book)
    }
   }
  }
  function planter(x,y,z){
   box(x,y,z+.305,.62,.62,.61,0xa8704c,0,true,cyl)
   box(x,y,z+.613,.65,.65,.07,0xc9966d,0,false,cyl)
+  box(x,y,z+.565,.614,.614,.022,brass,0,false,cyl)
   box(x,y,z+.65,.6,.6,.01,arm,0,false,cyl)
   for(let i=0;i<18;i++){
    const a=i*2.4+x*.46,t=.12+i*.052,h=1.07-.03*i+.14*Math.sin(i*3.26),r=.064+.5*h*Math.sin(t)
@@ -120,19 +153,19 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   box(x,y,z+.042,w+.07,.112,.086,arm,a)
   box(x,y,z,w,.093,.016,0xffffff,a,false,cube,glow)
  }
- // Share the six architectural prints across all 44 frames. Trim
+ // Share the six architectural prints across all display frames. Trim
  // the UVs to the mat opening so wide views never stretch vertically.
  const prints=[['court',753],['square',761],['lane',715],['site',350],['terrace',408],['hall',878]]
  const printMaterials=new Map(),loader=new T.TextureLoader()
- function art(x,y,z,a=0,w=1.5,h=1){
+ function art(x,y,z,a=0,w=1.5,h=1,projection=false){
   if(plan){plan.art.push([x,y,z,a,w,h]);return}
-  box(x,y,z,w,.084,h,brass,a)
-  box(...p(x,y,a,0,-.048),z,w-.057,.012,h-.058,0xf6e8d0,a)
+  box(x,y,z,w,.084,h,projection?0x243337:brass,a)
+  box(...p(x,y,a,0,-.048),z,w-.057,.012,h-.058,projection?0x182f32:0xf6e8d0,a)
   if(w<.24||h<.25)return
   // The concealed backboard reaches the wall across the reveal.
   box(...p(x,y,a,0,.061),z,w-.077,.044,h-.077,arm,a)
   const frame=new T.PlaneGeometry(w-.166,h-.166).rotateX(Math.PI/2)
-  const [key,pixels]=prints[things.length%prints.length]
+  const [key,pixels]=projection?prints[z>13?4:z>9?1:0]:prints[(things.length+Math.floor(things.length/prints.length))%prints.length]
   if(!printMaterials.has(key)){
    const mat=new T.MeshBasicMaterial({color:0xe3d8bc,toneMapped:false})
    mat.userData.src='../img/projects/nafas/'+key+'-mobile.webp'
@@ -152,7 +185,7 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
  ].map(line=>new T.LatheGeometry(line.map(([r,h])=>new T.Vector2(r,h-.5)),28).rotateX(Math.PI/2))
  // A single low-poly turned profile for the market and craft workbenches.
  const jar=new T.LatheGeometry([[.24,0],[.36,.045],[.5,.37],[.46,.58],[.22,.77],[.19,.92],[.255,.965],[.255,1],[.157,1],[.12,.73],[0,.72]].map(([r,h])=>new T.Vector2(r,h-.5)),12).rotateX(Math.PI/2)
- interiors({box,seat,bookcase,table,planter,light,art,jar,glow,cube})
+ interiors({box,seat,bookcase,table,planter,light,art,jar,glow,cube,disc})
  basement({box,seat,bookcase,table,planter,light,art,disc,cube,plain,glow,vessels,linen})
  // Photographs in the recently opened north court, on the gallery's axes.
  {
@@ -199,11 +232,12 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
    box(...p(x,y,a,u,0),z+1.43,.59,.043,.344,0x242f30,a)
   }
  }
- counter(387.99,-3.5,.8,-pi/2-.14);planter(387.59,-6.35,.8);planter(388.36,-.55,.8)
+ counter(387.19,-3.38,.8,-pi/2-.145);planter(386.79,-6.23,.8);planter(387.56,-.43,.8)
  // A timber service screen wraps the structural post behind the reception counter.
  const a=-pi/2-.14
  box(389.05,-3.85,2.7,5.35,.19,3.8,walnut,a,true)
  for(let i=-27;i<=27;i++)box(...p(389.05,-3.85,a,i*.095,-.13),2.7,.052,.09,3.8,pine,a)
+ for(const side of [-1,1])box(...p(388.75,-3.82,a,side*1.91,.15),3.06,.165,.156,.875,walnut,a)
  box(388.75,-3.82,3.06,4.22,.17,1.09,0x143c3b,a,true)
  if(!plan){
  const sign=document.createElement('canvas');sign.width=1536;sign.height=384
@@ -218,22 +252,7 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   scene.add(name);things.push(name)
  }
  }
- for(let i=0;i<5;i++){
-  light(363+i*6.7,-.15-i*.76,4.52,-.145,4.3)
-  if(i!==1&&i!==2)light(365+i*6.7,4-i*.76,4.52,-.145,4.3)
- }
- for(const x of [345,348.2,351.4])bookcase(x-.203,16.068-(x-345)*.28,.8,-.27)
- bookcase(342.35,11.9,.8,1.427,3.1);pair(349,11.9,.8,-.165)
- for(const x of [355.8,360.61]){table(x,9,.8,-.15,2.9,1.1);seat(x,8,.8);light(x,9,4.43,-.15,2.7,4.6)}
- for(const y of [-18,-21.54,-24.42])display(353.05+(y+18)*.14,y-2,.8,-.135)
- for(const y of [-21,-15,-9,-3,3]){
-  box(346.1+(y+13)*.154,y,.801,.38,2.65,.01,walnut,-.15)
-  box(346.1+(y+13)*.154,y,2.11,.16,2.65,2.62,walnut,-.15,true)
-  art(...p(346.1+(y+13)*.154,y,-.15,.122,0),2.44,pi/2-.15,2.18,1.45)
-  light(348.2+(y+13)*.154,y,4.47,pi/2-.15,2,4.6)
- }
- for(const y of [-3,-6])bookcase(413.2,y,.8,-pi/2);display(410.46,-3.21,.8,0)
- for(const x of [382,387])pair(x,-12,.8,-.15)
+ groundHall({box,table,seat,light,carpet,glow,cube,disc,bookcase,art,pair,planter,display})
  counter(-446.53,156.97,.015,pi);planter(-443.35,156,.015)
  pair(-444.35,159.84,.015)
  for(const x of [-447,-444]){
@@ -369,19 +388,34 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
    light(x,y,7.54,1.47137,1.24,7.85)
   }
  }
+ // Survey benches belong to the baked building, including their seats
+ // inside the reference room and workshop. Trace them on the same grid.
+ for(const [u,v,turned] of [[-1.61,-.60],[-1.63,3.5],[9.24,-1.015],[9.21,2.98],[8.32,-35.67],[8.32,-39.47],[8.32,-43.27],[.71,-41.42,1],[-3.735,-32.27]]){
+  obstacle(...p(348,9.3,-.145,u,v),1.21,2.35,.646,.82,-.145+(turned?pi/2:0),true)
+ }
+ obstacle(378.48,-20.34,-1.815,.28,.28,2.63,0)
+ canopyFootings(obstacle)
  if(plan){plan.obstacles=obstacles;return {blocked}}
  // The plans and collision volumes are always present. Allocate the
  // instanced buffers for a wing only when it can appear on screen.
  function populate(batch){
   const {g,m,items,bounds}=batch
+  if(m===rug&&!m.map)m.map=weave()
   const geo=m===plain?g.clone():g
   if(m===plain)geo.setAttribute('finishCode',new T.InstancedBufferAttribute(Float32Array.from(items,surface),1))
+  // At street scale a bevel is less than a pixel wide. Share both the
+  // transforms and finish codes when switching to 12 triangles per piece.
+  if(g===board||g===pad){
+   batch.close=geo
+   batch.far=cube.clone().setAttribute('finishCode',geo.getAttribute('finishCode'))
+  }
   const mesh=new T.InstancedMesh(geo,m,items.length)
   items.forEach(({x,y,z,w,d,h,color,a,tilt},i)=>{
    v.position.set(x,y,z);v.rotation.set(tilt,0,a,'ZXY');v.scale.set(w,d,h);v.updateMatrix()
    mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,c.set(color))
   })
-  mesh.castShadow=mesh.receiveShadow=m===plain&&g!==book&&g!==leaf
+  mesh.castShadow=m===plain&&g!==book&&g!==leaf
+  mesh.receiveShadow=m===rug||mesh.castShadow
   mesh.boundingBox=bounds;mesh.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
   mesh.name='Furnishings'
   scene.add(mesh);batch.mesh=mesh;batch.items=null
@@ -391,8 +425,13 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   illuminate(camera.position)
   for(const batch of instances.values()){
    const box=batch.bounds
-   const show=box.distanceToPoint(camera.position)<67&&(!visible||visible(box))
+   const distance=box.distanceToPoint(camera.position)
+   const show=distance<67&&(!visible||visible(box))
    if(show&&!batch.mesh)populate(batch)
+   if(show&&batch.close){
+    const near=batch.mesh.geometry===batch.close
+    batch.mesh.geometry=distance<(near?18:15)?batch.close:batch.far
+   }
    if(batch.mesh)batch.mesh.visible=show
   }
   // Six large prints used to request and upload at startup, even for

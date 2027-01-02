@@ -8,7 +8,7 @@ export function walls(tag,ox,oy,step,v,idx){
  for(let i=0;i<idx.length;i+=3){
   const a=4*idx[i],b=4*idx[i+1],c=4*idx[i+2]
   const top=Math.max(v[a+2],v[b+2],v[c+2]),low=Math.min(v[a+2],v[b+2],v[c+2])
-  if(low>916||top<1100||top-low<920)continue
+  if(top<1100||top-low<920)continue
   for(let j=0;j<3;j++){
    const A=j===0?a:j===1?b:c,B=j===0?b:j===1?c:a,C=j===0?c:j===1?a:b
    if(v[A]!==v[B]||v[A+1]!==v[B+1]||v[A+2]===v[B+2])continue
@@ -47,6 +47,7 @@ export function visibility(){
  }
  function insert(rects){
   for(const q of rects){
+   if(q[4]>=z||q[5]<=z)continue
    const ax=q[0]-x,ay=q[1]-y
    if(ax*ax+ay*ay>118*118)continue
    const bx=q[2]-x,by=q[3]-y

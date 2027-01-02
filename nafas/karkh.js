@@ -1,3 +1,4 @@
+import {sequence} from './distance.js'
 import * as T from 'three'
 import {edge} from './riveredge.js'
 import {shore,line} from './quay.js'
@@ -67,12 +68,12 @@ function skyline(scene,redraw){
  async function request(){
   loading=true
   try{
-   const tex=await Promise.all(maps.map((v,i)=>L.loadAsync('data/karkh-'+(i+1)+'.webp')))
+   const tex=await sequence(maps,(v,i)=>L.loadAsync('data/karkh-'+(i+1)+'.webp'))
    tex.forEach((t,i)=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;maps[i].value=t})
    sheets=screens(scene,tex)
    sheets.visible=false
    redraw(false)
-   const image=await L.loadAsync('data/bank-detail.webp')
+   const image=(await sequence(['data/bank-detail.webp'],src=>L.loadAsync(src)))[0]
    image.colorSpace=T.SRGBColorSpace;image.anisotropy=4
    layers=relief(scene,image);layers.visible=false
    redraw(false)

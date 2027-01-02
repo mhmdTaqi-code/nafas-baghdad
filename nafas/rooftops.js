@@ -1,3 +1,4 @@
+import {sequence} from './distance.js'
 import * as T from 'three'
 import {edge} from './riveredge.js'
 import {shore} from './quay.js'
@@ -75,7 +76,7 @@ export function rooftops(scene,redraw){
  async function load(){
   started=true
   try{
-   const maps=await Promise.all(['rusafa-roofs','rusafa-offices'].map(id=>L.loadAsync('data/'+id+'.webp')))
+   const maps=await sequence(['rusafa-roofs','rusafa-offices'],id=>L.loadAsync('data/'+id+'.webp'))
    for(const map of maps){map.colorSpace=T.SRGBColorSpace;map.anisotropy=4}
    ring=build(maps);scene.add(ring)
    redraw(false)

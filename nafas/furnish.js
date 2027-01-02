@@ -420,6 +420,22 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   mesh.name='Furnishings'
   scene.add(mesh);batch.mesh=mesh;batch.items=null
  }
+ const mobile=globalThis.matchMedia?.('(pointer:coarse)').matches
+ let printing=false
+ function loadPrint(mat){
+  const src=mat.userData.src
+  delete mat.userData.src
+  printing=true
+  const release=()=>{printing=false;redraw()}
+  loader.load(src,map=>{
+   map.colorSpace=T.SRGBColorSpace;map.anisotropy=2
+   mat.color.set(0xffffff);mat.map=map;mat.needsUpdate=true
+   release()
+  },undefined,()=>{
+   release()
+   setTimeout(()=>{mat.userData.src=src;redraw()},8000)
+  })
+ }
  const illuminate=localLight(scene,lights,obstacles,plain,wood,feet)
  return {blocked,frame:(camera,visible)=>{
   illuminate(camera.position)
@@ -436,18 +452,19 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   }
   // Six large prints used to request and upload at startup, even for
   // a distant bird's eye view. Share each texture across nearby frames.
+  let nearest,best=Infinity
   for(const mesh of things){
    const mat=mesh.material,src=mat.userData.src
    const distance=mesh.position.distanceToSquared(camera.position)
    mesh.visible=distance<35*35
    if(!src||distance>39*39)continue
-   delete mat.userData.src
-   loader.load(src,map=>{
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=2
-    mat.color.set(0xffffff);mat.map=map;mat.needsUpdate=true
-    redraw()
-   },undefined,()=>{setTimeout(()=>{mat.userData.src=src},8000)})
+   if(!mobile){loadPrint(mat);continue}
+   // Re-evaluate after every image so a turn or lift ride changes priority.
+   const dz=mesh.position.z-camera.position.z
+   const score=distance+dz*dz*12
+   if(score<best){nearest=mat;best=score}
   }
+  if(nearest&&!printing)loadPrint(nearest)
  }}
 }
 

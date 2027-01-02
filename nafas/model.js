@@ -6,10 +6,8 @@ import {liftStop} from './atlas.js'
 import {sheetAt,districtMap} from './floorplans.js'
 import {markers} from './markers.js'
 import {guided} from './guided.js'
-import {access} from './access.js'
 import {courtLanding} from './court.js'
 import {buildings,label,title,levelName} from './circulation.js'
-import {furnish} from './furnish.js'
 import {build,walkGrid} from './site.js'
 import {guide,projectLinks,btn,$,en,lang,t,svg,tour} from './guide.js'
 const body=document.body,view=$('view'),panel=$('panel')
@@ -29,6 +27,31 @@ function loadFloor(key){
   levels.set(key,(key==='walk'?world.load():walkGrid(key)).then(g=>{grids.set(key,g);return g}).catch(e=>{levels.delete(key);throw e}))
  }
  return levels.get(key)
+}
+// Request the floor on approach, before reaching its landing. A lift always
+// awaits its selected floor. Neighbour prefetch never holds up a street visit.
+let lastProbeX=Infinity,lastProbeY=Infinity,lastProbeZ=Infinity,nextProbe=0
+function nearbyPlans(x,y,z){
+ const now=performance.now()
+ if(now<nextProbe&&Math.abs(x-lastProbeX)+Math.abs(y-lastProbeY)+Math.abs(z-lastProbeZ)<2)return
+ lastProbeX=x;lastProbeY=y;lastProbeZ=z;nextProbe=now+2800
+ function warm(key){if(!levels.has(key))loadFloor(key).catch(()=>{})}
+ if(x>108&&x<325&&y< -39&&y> -180)warm('terrace')
+ if(x>313&&x<421&&y< -19&&y> -162&&z<1.2)warm('level-4')
+ for(const c of buildings){
+  if((x-c.x)**2+(y-c.y)**2>25*25)continue
+  c.z.forEach((height,j)=>{if(Math.abs(z-height)<4.42)warm(levelName(c,j))})
+ }
+}
+let gettingRooms
+function fittings(){
+ if(!gettingRooms)gettingRooms=Promise.all([import('./furnish.js'),import('./access.js')]).then(async([{furnish},{access}])=>{
+  furniture=furnish(scene,null,world.wood,()=>{changed=true})
+  if(mobile)await new Promise(resolve=>setTimeout(resolve,16))
+  service=access(scene,callLift)
+  changed=true;gpu.shadowMap.needsUpdate=true
+ }).catch(e=>{gettingRooms=null;throw e})
+ return gettingRooms
 }
 let miniSize=0
 function setMap(key,area){
@@ -118,6 +141,7 @@ function tickService(dt){
   if(!service.travelling){body.classList.remove('riding');$('ride').disabled=false}
  }else{
   move(last+dt*1000,dt)
+  nearbyPlans(position.x,position.y,feet)
   changeCourt()
   if(service.update(position,dt,true,landed))changed=true
   if(!!service.inCar===$('ride').hidden){
@@ -127,7 +151,7 @@ function tickService(dt){
  }
 }
 function exitRide(){
- service.reset();body.classList.remove('riding');$('ride').hidden=true;$('ride').disabled=false
+ service?.reset();body.classList.remove('riding');$('ride').hidden=true;$('ride').disabled=false
 }
 function hint(msg){
  clearTimeout(hintTimer);$('hint').textContent=msg;$('hint').style.opacity=1
@@ -172,15 +196,13 @@ async function enter(i=stop,r=null){
  let area,entry
  try{
   const warm=world.prepare(V(s.x,s.y,r?.level||0))
-  area=siteGrid=await loadFloor('walk')
-  loadFloor('terrace').catch(()=>{})
+  const [outside]=await Promise.all([loadFloor('walk'),fittings(),warm])
+  area=siteGrid=outside
   if(id!==seq)return
   if(local){
    const name=r.zone||'level'+r.level
    area=await loadFloor(name)
   }
-  if(id!==seq)return
-  await warm
   if(id!==seq)return
   entry=area.safe(s.x,s.y,furniture.blocked)
  }catch(e){
@@ -195,7 +217,7 @@ async function enter(i=stop,r=null){
  exitRide();feet=z;setMap(local?(r.zone||'level'+r.level):'walk',area);room=r;walk=true;stop=i;glide=null;orbit.enabled=false
  position.set(x,y,z);heading=s.angle;pitch=s.pitch??(s.id==='shade'?.27:s.id==='shuhada'?.19:s.id==='overview'?.1:-.025);steps=0
  camera.fov=camera.aspect<.88?76:67;camera.near=.062;camera.far=2450;camera.updateProjectionMatrix()
- for(const c of buildings)for(const [j] of c.z.entries())loadFloor(levelName(c,j)).catch(()=>{})
+ nearbyPlans(x,y,z)
  service.update(position,0,true,landed);refresh();aim(0)
  if(!reduced)hint(mobile?t('اسحب للنظر وثبّت ↑ ثانيتين للركض','Drag to look · Hold ↑ 2s to run'):t('اسحب للنظر وامشِ بالأسهم أو WASD','Drag to look · Arrows or WASD to move'))
 }
@@ -333,10 +355,20 @@ function resize(){
  // Resize both dimensions and the pixel ratio in one buffer allocation.
  gpu.setDrawingBufferSize(w,h,pixel*scale);changed=true
 }
-let slow=0,good=0,lastDraw=0,lastMotion=0
+let slow=0,good=0,lastDraw=0,lastMotion=0,travelScale=1
 function adapt(delta){
- // Aerial on a phone is deliberately paced around 20-25 fps. Do not
- // mistake the frame limiter for GPU load. Ignore long background gaps.
+ // A sustained 150–400 ms frame is exactly when the phone needs help.
+ // Learn the moving resolution independently of the still-frame buffer.
+ if(mobile){
+  if(delta<=0||delta>1400)return
+  if(delta>43){slow+=delta>100?3:1;good=0}
+  else{slow=Math.max(0,slow-1);if(delta<30)good++}
+  if(slow>=3){
+   travelScale=Math.max(.49,travelScale*(delta>100?.73:.87));slow=0
+  }else if(good>=48){travelScale=Math.min(1,travelScale+.08);good=0}
+  if(scale!==travelScale){scale=travelScale;resize()}
+  return
+ }
  if(delta>350)return
  const high=walk?(mobile?36:45):59,low=walk?24:51
  if(delta>high){slow++;good=0}
@@ -348,11 +380,15 @@ function adapt(delta){
  if(slow>=(mobile?7:17)&&scale>floor){scale=Math.max(floor,scale-(mobile?.12:.1));resize();slow=0}
  if(good>=(mobile?72:161)&&scale<1){scale=Math.min(1,scale+.08);resize();good=0}
 }
+function orbitFit(){
+ if(!gettingRooms&&camera.position.z<126&&camera.position.distanceTo(orbit.target)<195)fittings().catch(console.warn)
+ service?.update(camera.position,0,false,landed)
+}
 function draw(now){
  requestAnimationFrame(draw)
  if(document.hidden||panel.open)return
  const dt=Math.min(.08,(now-last)/1000)
- if((now-last)<(walk?15:mobile?39:32))return
+ if((now-last)<(walk||mobile?15:32))return
  if(walk)tickService(dt)
  else if(glide){
   const {p,q,start,from,at}=glide,k=clamp((now-start)/1550,0,1),f=k*k*(3-2*k)
@@ -366,31 +402,36 @@ function draw(now){
   camera.position.x=orbit.target.x+Math.sin(a)*d;camera.position.y=orbit.target.y-Math.cos(a)*d;orbit.update()
  }
  last=now
+ const moving=walk?!!(axis||look||keys.size||cruise||pilot.active||service?.travelling):!!(orbiting||glide||!paused)
  if(!changed){
-  prevTime=0
+  if(!mobile||!moving||now-prevTime>300)prevTime=0
   // Avoid reallocating the canvas between intermittent touch events.
-  if(scale<1&&now-lastMotion>(mobile?320:0)){scale=1;resize();slow=good=0}
+  if(scale<1&&!moving&&now-lastMotion>(mobile?330:0)){scale=1;resize();slow=good=0}
   else if(reduced||!world.visibleWater||now-lastDraw<(mobile?54:41))return
  }else{
-  lastMotion=now
+  if(moving||!mobile)lastMotion=now
   // A buffer resize clears the canvas. Do it before drawing this frame.
-  if(prevTime&&(walk||mobile))adapt(now-prevTime)
+  if(mobile&&moving&&!prevTime&&scale!==travelScale){scale=travelScale;resize()}
+  if(prevTime&&(mobile?moving:walk))adapt(now-prevTime)
+  if(mobile&&!moving&&scale<1&&now-lastMotion>330){scale=1;resize()}
  }
  lastDraw=now
- prevTime=changed?now:0
+ prevTime=changed&&(!mobile||moving)?now:0
  changed=false
- if(!walk)service.update(camera.position,0,false,landed)
- world.frame(camera,orbit.target,walk,now*.001);furniture.frame(camera,world.furnitureVisible);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
+ if(!walk)orbitFit()
+ world.frame(camera,orbit.target,walk,now*.001);furniture?.frame(camera,world.furnitureVisible);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
 }
+let orbiting=false
 async function init(){
  $('status').textContent=t('من شارع الرشيد إلى دجلة','Al Rashid Street to the Tigris')
- gpu=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'low-power',alpha:false})
+ gpu=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:mobile?'high-performance':'low-power',alpha:false})
  gpu.toneMapping=T.ACESFilmicToneMapping;gpu.toneMappingExposure=.92
  scene=new T.Scene();camera=new T.PerspectiveCamera(44,1,.1,4700);camera.up.set(0,0,1);camera.position.set(0,-500,400)
  orbit=new OrbitControls(camera,view);orbit.screenSpacePanning=false;orbit.minDistance=6;orbit.maxDistance=1650
  orbit.maxPolarAngle=Math.PI*.48;orbit.minPolarAngle=.03;orbit.rotateSpeed=.6
  orbit.addEventListener('change',()=>{changed=true})
- orbit.addEventListener('start',()=>{if(!walk){glide=null;pause(true)}})
+ orbit.addEventListener('start',()=>{if(!walk){orbiting=true;glide=null;pause(true)}})
+ orbit.addEventListener('end',()=>{orbiting=false})
  resize();addEventListener('resize',()=>{resize();if(walk)aim(0)})
  const roster=import('./rooms.js')
  const closeStart=/^#(?:walk|inside)\//.test(location.hash)
@@ -400,15 +441,15 @@ async function init(){
    $('meter').style.transform='scaleX('+p+')'
    $('meter').hidden=p>=1
   }
- },closeStart,(shadow=true)=>{changed=true;if(shadow)gpu.shadowMap.needsUpdate=true})
+ },closeStart,(shadow=true)=>{changed=true;if(shadow)gpu.shadowMap.needsUpdate=true},mobile&&(!location.hash||location.hash==='#overview'))
  rooms=(await roster).rooms
- furniture=furnish(scene,null,world.wood,()=>{changed=true});service=access(scene,callLift)
+ if(!mobile)await fittings()
  guide(()=>({walk,room,stop,position,heading,scope,grid}),aerial,enter,rooms,clearMotion,guideTo)
  await jump(location.hash)
  if(!walk&&stop)await world.prepare(orbit.target)
  addEventListener('hashchange',()=>jump(location.hash))
- if(!walk)service.update(camera.position,0,false,landed)
- world.frame(camera,orbit.target,walk,0);furniture.frame(camera,world.furnitureVisible);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
+ if(!walk)orbitFit()
+ world.frame(camera,orbit.target,walk,0);furniture?.frame(camera,world.furnitureVisible);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
  $('track').firstElementChild.style.width='100%'
  body.classList.add('ready')
  if(!walk&&!reduced)hint(t('اسحب لتدوير المجسّم أو اختر موقعاً','Drag to orbit or choose a place'))

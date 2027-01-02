@@ -1,3 +1,4 @@
+import {grove,batchVista} from './distance.js'
 import {finishGround,finishGrade,gardenRoot} from './ground-fix.js'
 import {canopySupports} from './canopy-fix.js'
 import {rooftops} from './rooftops.js'
@@ -167,7 +168,7 @@ async function decode(file,scene,mats,meshes,progress){
   const mesh=new T.Mesh(g,mats[tag===7||tag===8?0:tag]);mesh.name=['Architecture','Glazing','Khatam','Rusafa','Basin','Abbasid brick','Recessed panes','Carving','Fine joinery'][tag]+' '+ox+' '+oy
   mesh.userData.cell={ox,oy,tag,occluders,key:ox*10000+oy*10+tag};mesh.castShadow=tag!==1&&tag!==4;mesh.receiveShadow=true;mesh.visible=false;scene.add(mesh);meshes.push(mesh)
   ++k
-  if(performance.now()-t>11){progress(k/meta.batches.length);await tick();t=performance.now()}
+  if(performance.now()-t>5){progress(k/meta.batches.length);await tick();t=performance.now()}
  }
 }
 async function garden(trees,scene,name='Rusafa gardens'){
@@ -199,14 +200,18 @@ async function garden(trees,scene,name='Rusafa gardens'){
  box.dispose();init.dispose()
  return group
 }
-export async function build(gpu,scene,progress,full,redraw){
+export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
  const mobile=matchMedia('(pointer:coarse)').matches
+ const startup=overviewOnly?data('vista').catch(()=>{overviewOnly=false;return data('horizon')}):data('horizon')
  const panorama=rooftops(scene,redraw)
  const quayside=poet(scene),square=rusafi(scene),oldTown=historic(scene,redraw),landmarks=civic(scene),fronts=streets(scene,redraw)
- let vehicles
- import('./cars.js').then(m=>m.cars(scene,data,redraw)).then(fn=>{vehicles=fn;redraw()}).catch(e=>console.warn('Traffic unavailable',e))
- const mineral=texture(light+'stone.webp'),far=district(scene,mineral),river=import('./river3d.js')
- const startup=data('horizon'),screening=(mobile?data('lattice-mobile').catch(()=>data('lattice')):data('lattice')).catch(()=>null)
+ let vehicles,traffic
+ function startCars(){
+  traffic??=import('./cars.js').then(m=>m.cars(scene,data,redraw)).then(fn=>{vehicles=fn;redraw()}).catch(e=>console.warn('Traffic unavailable',e))
+ }
+ if(!mobile)startCars()
+ const mineral=texture(light+'stone.webp'),river=import('./river3d.js')
+ const screening=(mobile?data('lattice-mobile').catch(()=>data('lattice')):data('lattice')).catch(()=>null)
  const [shade,stone,wood,sky]=await Promise.all([texture('data/shade.webp',false),mineral,texture(light+'oak.webp'),texture(light+'morning.webp',false),decoder.ready])
  shade.flipY=false;sky.mapping=T.EquirectangularReflectionMapping;sky.colorSpace=T.SRGBColorSpace
  scene.background=sky;scene.backgroundRotation.set(Math.PI/2,0,-1.718)
@@ -227,6 +232,7 @@ export async function build(gpu,scene,progress,full,redraw){
  }
  progress(.16)
  const first=await startup,foliage=garden(first.meta.trees,scene)
+ const far=district(scene,mineral)
  const coarse=[],screen=new T.MeshBasicMaterial({color:0x784622,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
  const mask=await screening,info=first.meta.screen
  if(mask&&info&&[1,2].some(n=>mask.meta.width*n===info.width&&mask.meta.height*n===info.height)){
@@ -274,12 +280,43 @@ export async function build(gpu,scene,progress,full,redraw){
   ground=walkGrid().catch(e=>{ground=null;throw e})
   return ground
  }
- const streaming=stream(blocks,coarse,detailed,redraw,mobile)
+ // Distant entry keeps the complete streets and silhouettes. Expand the
+ // same cells in place on approach so loaded blocks retain their fallback.
+ const skyline=overviewOnly?await batchVista(scene,coarse):[]
+ const streaming=stream(blocks,coarse,detailed,redraw,mobile,skyline)
+ const prepare=streaming.prepare
+ const cells=new Map(coarse.map(m=>[m.userData.cell.key,m]))
+ const regions=(first.meta.regions||[]).map(([file,x,y,z,X,Y,Z])=>({
+  file,box:new T.Box3(new T.Vector3(x,y,z),new T.Vector3(X,Y,Z)),retry:0,parts:null
+ }))
+ let refining=false,shadowTimer
+ function refine(eye,f){
+  if(refining||document.hidden||streaming.pending())return
+  let nearest=306,next
+  for(const r of regions){
+   if(r.parts||r.retry>performance.now())continue
+   const d=r.box.distanceToPoint(eye)
+   if(d<nearest&&(d<42||f.intersectsBox(r.box))){nearest=d;next=r}
+  }
+  if(!next)return
+  refining=true
+  detailed(next.file).then(list=>{
+   next.parts=list.map(m=>{
+    m.removeFromParent()
+    const base=cells.get(m.userData.cell.key)
+    return {base,near:m.geometry,far:base.geometry,cell:m.userData.cell,original:base.userData.cell}
+   })
+   clearTimeout(shadowTimer)
+   shadowTimer=setTimeout(()=>redraw(true),265)
+  }).catch(()=>{next.retry=performance.now()+5000})
+   .finally(()=>setTimeout(()=>{refining=false;redraw(false)},90))
+ }
  canopySupports(scene)
  const ribs=joinery(async name=>(await detailed(name))[0],()=>redraw(false))
  const trees=await foliage,water=(await river).river3d(scene,materials[4],stone,redraw)
  const outskirts=await far;outskirts.children.forEach(o=>{o.castShadow=true});progress(.92)
  const edgeGarden=await garden(outskirts.userData.edgeTrees,scene,'district')
+ const gardenView=grove(trees,mobile),edgeView=grove(edgeGarden,mobile)
  let prev=0,visibleWater=false,furnitureVisible
  function lightWindow(center,radius){
   const size=radius<24?23:radius<100?69:radius<230?160:660
@@ -304,6 +341,18 @@ export async function build(gpu,scene,progress,full,redraw){
   // The near plane always stays below the distance to a visible rooftop.
   const near=walk?.072:Math.min(58,Math.max(.18,Math.min(d*.07,(camera.position.z-39)*.38)))
   if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
+  if(d<255||camera.position.z<80)startCars()
+  for(const r of regions){
+   if(!r.parts)continue
+   const evict=r.box.distanceToPoint(camera.position)>440
+   for(const {base,near,far,cell,original} of r.parts){
+    const fine=!evict&&far.boundingBox.distanceToPoint(camera.position)<(base.geometry===near?312:278)
+    base.geometry=fine?near:far
+    base.userData.cell=fine?cell:original
+    if(evict)near.dispose()
+   }
+   if(evict)r.parts=null
+  }
   shadowRange(walk)
   lightWindow(walk?camera.position:target,d)
   panorama(camera.position,walk)
@@ -315,6 +364,7 @@ export async function build(gpu,scene,progress,full,redraw){
    casters=sun.shadow.getFrustum()
   }
   const f=streaming(camera,d,casters)
+  if(overviewOnly&&(d<390||camera.position.z<100))refine(camera.position,f)
   // These batches are all in survey space, including the instanced palms.
   // Test full extents against solid walls only. Never cull a shadow caster
   // during a sun update because it may throw a shadow into the view.
@@ -323,11 +373,10 @@ export async function build(gpu,scene,progress,full,redraw){
   furnitureVisible=visible
   outskirts.userData.range(camera.position,walk,visible)
   vehicles?.(camera,f,casters)
-  ribs(camera.position,d<49)
+  ribs(camera.position,d<49,f,mobile)
   scene.fog.near=(walk?92:410)+camera.position.z*.73
   scene.fog.far=(walk?842:1650)+camera.position.z*.92
-  for(const mesh of edgeGarden.children)mesh.visible=(d>120||mesh.boundingSphere?.distanceToPoint(camera.position)<175)&&visible(mesh.boundingBox)
-  for(const mesh of trees.children)mesh.visible=(d>120||mesh.boundingSphere.distanceToPoint(camera.position)<202)&&visible(mesh.boundingBox)
+  gardenView(camera.position,d,visible,202);edgeView(camera.position,d,visible,175)
  }
- return {load,frame,wood,prepare:streaming.prepare,pending:streaming.pending,get furnitureVisible(){return furnitureVisible},get visibleWater(){return visibleWater}}
+ return {load,frame,wood,prepare,pending:streaming.pending,get furnitureVisible(){return furnitureVisible},get visibleWater(){return visibleWater}}
 }

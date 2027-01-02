@@ -1,3 +1,4 @@
+import {sequence} from './distance.js'
 import * as T from 'three'
 
 // Bearing clockwise from the model's +Y axis. Calibrate the illustrated
@@ -18,7 +19,7 @@ export function cityView(scene,redraw,bankDistance=null){
   if(pending||performance.now()<retry)return
   pending=true
   try{
-   const maps=await Promise.all(order.map(id=>loader.loadAsync(new URL('./data/baghdad-'+id+'.webp',import.meta.url).href)))
+   const maps=await sequence(order,id=>loader.loadAsync(new URL('./data/baghdad-'+id+'.webp',import.meta.url).href))
    for(let i=0;i<4;i++){
     const map=maps[i],next=maps[(i+1)%4]
     map.colorSpace=T.SRGBColorSpace

@@ -1,8 +1,7 @@
 import * as T from 'three'
 import {traffic} from './alignment.js'
-export async function cars(scene,load,redraw){
+export async function cars(scene,load,redraw,mat){
  const {buf,meta,at}=await load('cars')
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.29,side:T.DoubleSide,envMapIntensity:1.46})
  const list=[],matrix=new T.Object3D(),seen=[]
  let offset=at
  for(const [key,lod,n,count] of meta){

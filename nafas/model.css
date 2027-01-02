@@ -8,7 +8,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #8eb3ff;outline-offset:2p
 h1,h2,p{margin:0}svg{width:21px;height:21px;flex:none}
 #view,#shade,#intro{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 #shade{pointer-events:none;background:linear-gradient(#0c1b2473,transparent 18%,transparent 66%,#061217b5)}
-#intro{display:grid;align-items:end;padding:0 7vw 10svh;z-index:6;background:linear-gradient(180deg,#09202714,#07141738 43%,#091b20e8),url(../img/projects/nafas/site.webp) center/cover;transition:opacity .52s,visibility .52s}
+#intro{display:grid;align-items:end;padding:0 7vw 10svh;z-index:6;background:linear-gradient(180deg,#09202714,#07141738 43%,#091b20e8);transition:opacity .52s,visibility .52s}
 #intro h1{font-size:clamp(64px,8vw,130px);line-height:1.4}
 small{font-size:14px;color:var(--gold)}
 #intro small,html[lang=en] .caption small{letter-spacing:.17em;font:600 12px/1.5 Arial}
@@ -74,7 +74,7 @@ section .note{color:#5b675e;font-size:14px;margin-top:16px}
  .identity a,#details{border:0;border-radius:50%}
  #lang{padding-inline:6px 10px}#details{padding:0 8px}
  #hint{top:calc(66px + env(safe-area-inset-top));max-width:92vw;white-space:normal;text-align:center;font-size:12px}
- #intro{background-image:linear-gradient(180deg,#09202714,#07141738 43%,#091b20e8),url(../img/projects/nafas/site-mobile.webp)}
+ #intro{background-image:linear-gradient(180deg,#09202714,#07141738 43%,#091b20e8)}
  footer{flex-wrap:wrap;gap:10px 4px}
  .caption{flex-basis:100%}.caption small{font-size:12px}.caption h2{font-size:26px}
  .walking .caption h2{font-size:17px}.walking .caption small{display:none}

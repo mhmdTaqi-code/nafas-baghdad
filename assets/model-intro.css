@@ -1,0 +1,68 @@
+/* The camera still measures its normal viewport while this first frame is on top. */
+#project-opening{
+ --edge:clamp(22px,4.4vw,80px);
+ --glow:#8ac4ff;
+ position:fixed;inset:0;z-index:10000;isolation:isolate;
+ display:grid;grid-template-columns:minmax(0,1fr);place-items:center;overflow:auto;overscroll-behavior:contain;
+ padding:calc(66px + env(safe-area-inset-top)) var(--edge) calc(38px + env(safe-area-inset-bottom));
+ color:#f7faff;background:radial-gradient(ellipse 78% 70% at 50% 57%,#19365b 0%,#101f36 64%,#0c182c 100%);
+ text-align:center;font:500 16px/1.5 Plex,system-ui,sans-serif;
+ transition:opacity .32s ease-out
+}
+#project-opening.leaving{opacity:0;pointer-events:none}
+#project-opening::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+ background-image:linear-gradient(#a5c9ff0b 1px,transparent 1px),linear-gradient(90deg,#a5c9ff0b 1px,transparent 1px);
+ background-size:clamp(36px,4vw,60px) clamp(36px,4vw,60px);
+ background-position:50% 50%;mask-image:linear-gradient(transparent 1%,#000 43%,#000 61%,transparent)}
+#project-opening .opening-links{position:absolute;top:calc(clamp(12px,2.5vh,32px) + env(safe-area-inset-top));
+ left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between}
+#project-opening a,#project-opening button{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+ min-height:44px;color:#e0ebfc;font:inherit;font-size:15px;border:none;text-decoration:none;background:none;cursor:pointer}
+#project-opening a:hover{color:var(--glow)}
+#project-opening svg{width:19px;height:19px;flex:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#project-opening[dir=rtl] a:first-child svg{transform:scaleX(-1)}
+#project-opening .opening-body{width:min(100%,980px,calc(48vh * var(--shape)));min-width:0;display:grid;justify-items:center}
+#project-opening .opening-label{display:flex;align-items:center;gap:14px;color:#bbd6fc;font-size:clamp(14px,1.18vw,18px)}
+#project-opening .opening-label::before,#project-opening .opening-label::after{content:"";height:1px;width:34px;background:#86b4ea80}
+#project-opening h2{font:inherit;font-size:clamp(31px,min(4.2vw,6.7vh),60px);line-height:1.35;font-weight:500;color:white;
+ margin:6px 0 clamp(22px,4.1vh,48px);text-wrap:balance}
+#project-opening[lang=en] h2{letter-spacing:-.035em;font-weight:600}
+#project-opening .opening-plate{position:relative;width:100%;aspect-ratio:var(--photo);
+ background:#132948;box-shadow:0 20px 65px #030e234a}
+#project-opening .opening-plate::after{content:"";position:absolute;pointer-events:none;inset:-8px;
+ background:linear-gradient(currentColor 0 0) top left,linear-gradient(currentColor 0 0) top right,
+ linear-gradient(currentColor 0 0) bottom left,linear-gradient(currentColor 0 0) bottom right;
+ background-size:18px 18px;background-repeat:no-repeat;color:#b3d7ffb5;
+ mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;padding:1px}
+#project-opening picture,#project-opening img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+#project-opening .opening-plate.line-art{background-position:center;background-size:contain;background-repeat:no-repeat;background-color:#f1f5fc}
+#project-opening .opening-progress{width:min(100%,420px);margin-top:clamp(28px,5.2vh,68px)}
+#project-opening .opening-line{display:flex;align-items:center;justify-content:space-between;gap:18px;font-size:16px;color:#e0ecff}
+#project-opening bdi{font:500 14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#b8d9ff}
+#project-opening .opening-track{margin-top:12px;height:3px;background:#c6e4ff2e;overflow:hidden;border-radius:3px;direction:ltr}
+#project-opening .opening-track i{display:block;height:100%;background:linear-gradient(90deg,#548dff,#a5ddff);transform-origin:left;transition:transform .16s ease-out}
+#project-opening .opening-track:not([aria-valuenow]) i{width:42%;animation:opening-scan 1.35s ease-in-out infinite alternate}
+#project-opening button{margin-top:14px;border:1px solid #88add575;border-radius:10px;padding:0 16px}
+#project-opening [hidden]{display:none!important}
+@keyframes opening-scan{from{transform:translateX(-8%)}to{transform:translateX(146%)}}
+@media(max-width:650px){
+ #project-opening .opening-body{width:min(100%,500px)}
+ #project-opening h2{font-size:clamp(24px,7.5vw,36px);margin:8px 0 30px}
+ #project-opening .opening-progress{margin-top:34px}
+ #project-opening a,#project-opening .opening-line{font-size:14px}
+ #project-opening .opening-plate::after{inset:-6px;background-size:13px 13px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #project-opening{padding:10px var(--edge)}
+ #project-opening .opening-links{top:4px}
+ #project-opening .opening-label{display:none}
+ #project-opening h2{font-size:clamp(18px,5vh,26px);margin:0 0 15px}
+ #project-opening .opening-body{width:min(65%,calc(49vh * var(--shape)))}
+ #project-opening .opening-progress{margin-top:16px}
+ #project-opening .opening-line,#project-opening a{font-size:13px}
+ #project-opening .opening-track{margin-top:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ #project-opening,#project-opening .opening-track i{transition:none}
+ #project-opening .opening-track:not([aria-valuenow]) i{animation:none;width:100%;opacity:.42}
+}

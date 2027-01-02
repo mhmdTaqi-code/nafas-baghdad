@@ -1,5 +1,8 @@
+import {facadeFit} from './facade-fit.js'
+import {finish} from './finishes.js'
+import {glass} from './kit.js'
 import {grove,batchVista} from './distance.js'
-import {finishGround,finishGrade,gardenRoot} from './ground-fix.js'
+import {finishGrade,gardenRoot} from './ground-fix.js'
 import {canopySupports} from './canopy-fix.js'
 import {rooftops} from './rooftops.js'
 import {shadowRange,softEdge,roomLight} from './daylight.js'
@@ -10,7 +13,7 @@ import { plant } from '../tour/canopy.js'
 import { skyProbe } from '../tour/sky-probe.js'
 import { joinery } from './joinery.js'
 import {stream} from './stream.js'
-import {walls} from './silhouettes.js'
+import {tileParts} from './tile-parts.js'
 import {streets} from './streets.js'
 import {civic} from './civic.js'
 import {historic} from './oldtown.js'
@@ -132,39 +135,64 @@ function material(tag,shade,stone,wood){
  }
  return m
 }
-async function decode(file,scene,mats,meshes,progress){
+const paletteCache=new WeakMap()
+function packedColors(palette){
+ if(paletteCache.has(palette))return paletteCache.get(palette)
+ const colors=new Uint8Array(palette.length*3),c=new T.Color()
+ palette.forEach(([,r,g,b],i)=>{
+  c.setRGB(r/255,g/255,b/255,T.SRGBColorSpace).multiplyScalar(255)
+  colors[i*3]=Math.round(c.r);colors[i*3+1]=Math.round(c.g);colors[i*3+2]=Math.round(c.b)
+ })
+ paletteCache.set(palette,colors)
+ return colors
+}
+
+// Create one worker lazily on the first local detail request. Keep the
+// compact original payload for recovery if workers are blocked or lost.
+let tileWorker,serial=0
+const decoding=new Map()
+function localOnly(){
+ tileWorker?.terminate()
+ tileWorker=null
+ for(const complete of decoding.values())complete(null)
+ decoding.clear()
+}
+function offload(job){
+ if(tileWorker===null||typeof Worker==='undefined')return null
+ if(!tileWorker){
+  try{
+   tileWorker=new Worker(new URL('./tile-worker.js?v=113',import.meta.url),{type:'module'})
+   tileWorker.onerror=event=>{event.preventDefault();localOnly()}
+   tileWorker.onmessageerror=localOnly
+   tileWorker.onmessage=({data:{id,parts}})=>{
+    decoding.get(id)?.(parts)
+    decoding.delete(id)
+   }
+  }catch{localOnly();return null}
+ }
+ return new Promise(resolve=>{
+  const id=++serial,timer=setTimeout(localOnly,6500)
+  decoding.set(id,parts=>{clearTimeout(timer);resolve(parts)})
+  try{
+   const buf=job.buf.slice(job.at)
+   tileWorker.postMessage({id,job:{...job,buf,at:0}},[buf])
+  }catch{localOnly()}
+ })
+}
+async function decode(file,scene,mats,meshes,progress,background=false){
  const {buf,meta,at}=file
- let cursor=at,t=performance.now(),k=0
- const colors=meta.palette.map(([,r,g,b])=>new T.Color().setRGB(r/255,g/255,b/255,T.SRGBColorSpace).multiplyScalar(255))
- for(const [ox,oy,tag,step,n,count,vl,il] of meta.batches){
-  let v=new Int16Array(4*n),ix=n<65536?new Uint16Array(count):new Uint32Array(count)
-  decoder.decodeVertexBuffer(new Uint8Array(v.buffer),n,8,new Uint8Array(buf,cursor,vl));cursor+=vl
-  decoder.decodeIndexBuffer(new Uint8Array(ix.buffer),count,ix.BYTES_PER_ELEMENT,new Uint8Array(buf,cursor,il));cursor+=il
-  const finish=finishGround(ox,oy,tag,step,v,ix)
-  if(finish)[v,ix]=finish
-  const size=v.length/4
-  const occluders=walls(tag,ox,oy,step,v,ix)
-  const pts=new Float32Array(size*3),rgb=new Uint8Array(size*3)
-  for(let i=0;i<size;i++){
-   const j=i*3,u=i*4,c=colors[v[u+3]]
-   pts[j]=ox+v[u]/step;pts[j+1]=oy+v[u+1]/step;pts[j+2]=v[u+2]/500
-   rgb[j]=Math.round(c.r);rgb[j+1]=Math.round(c.g);rgb[j+2]=Math.round(c.b)
-  }
+ const job={buf,at,batches:meta.batches,screen:meta.screen,colors:packedColors(meta.palette)}
+ const parts=background?await offload(job):null
+ let t=performance.now(),k=0
+ for(const {ox,oy,tag,pts,rgb,normals,ix,uv,occluders,min,max,center,radius} of parts??tileParts(job)){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.BufferAttribute(pts,3))
   g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
-  if(tag===2&&meta.screen){
-   const {width,height,rate,rects}=meta.screen,[dx,dy]=rects[ox*65536+oy]
-   const uv=new Float32Array(size*2)
-   for(let j=0;j<size;j++){
-    uv[2*j]=(pts[3*j]*rate+dx)/width
-    uv[2*j+1]=(pts[3*j+1]*rate+dy)/height
-   }
-   g.setAttribute('uv',new T.BufferAttribute(uv,2))
-  }
-  const normals=new Int8Array(size*3);for(let j=2;j<normals.length;j+=3)normals[j]=127
+  if(uv)g.setAttribute('uv',new T.BufferAttribute(uv,2))
   g.setAttribute('normal',new T.BufferAttribute(normals,3,true))
-  g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingBox();g.computeBoundingSphere()
+  g.setIndex(new T.BufferAttribute(ix,1))
+  g.boundingBox=new T.Box3(new T.Vector3(...min),new T.Vector3(...max))
+  g.boundingSphere=new T.Sphere(new T.Vector3(...center),radius)
   const mesh=new T.Mesh(g,mats[tag===7||tag===8?0:tag]);mesh.name=['Architecture','Glazing','Khatam','Rusafa','Basin','Abbasid brick','Recessed panes','Carving','Fine joinery'][tag]+' '+ox+' '+oy
   mesh.userData.cell={ox,oy,tag,occluders,key:ox*10000+oy*10+tag};mesh.castShadow=tag!==1&&tag!==4;mesh.receiveShadow=true;mesh.visible=false;scene.add(mesh);meshes.push(mesh)
   ++k
@@ -206,8 +234,9 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
  const panorama=rooftops(scene,redraw)
  const quayside=poet(scene),square=rusafi(scene),oldTown=historic(scene,redraw),landmarks=civic(scene),fronts=streets(scene,redraw)
  let vehicles,traffic
+ const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.29,side:T.DoubleSide,envMapIntensity:1.46})
  function startCars(){
-  traffic??=import('./cars.js').then(m=>m.cars(scene,data,redraw)).then(fn=>{vehicles=fn;redraw()}).catch(e=>console.warn('Traffic unavailable',e))
+  traffic??=import('./cars.js').then(m=>m.cars(scene,data,redraw,paint)).then(fn=>{vehicles=fn;redraw()}).catch(e=>console.warn('Traffic unavailable',e))
  }
  if(!mobile)startCars()
  const mineral=texture(light+'stone.webp'),river=import('./river3d.js')
@@ -267,7 +296,7 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
   try{
    const pkg=await data(name)
    pkg.meta.palette??=palette
-   await decode(pkg,scene,materials,out,()=>{})
+   await decode(pkg,scene,materials,out,()=>{},mobile)
    return out
   }catch(e){
    for(const m of out){m.removeFromParent();m.geometry.dispose()}
@@ -285,14 +314,27 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
  // same cells in place on approach so loaded blocks retain their fallback.
  const skyline=overviewOnly?await batchVista(scene,coarse):[]
  const streaming=stream(blocks,coarse,detailed,redraw,mobile,skyline)
- const prepare=streaming.prepare
+ const prepare=streaming.prepare,lead=streaming.lead
+ // A flight keeps its destination resident while the eye is still far away.
+ // Fetch at most one extra vista patch alongside the two priority blocks.
+ let flightPatch=false
+ function fly(camera,p,q){
+  streaming.fly(camera,p,q)
+  flightPatch=false
+  if(lead.enabled&&lead.range<255)startCars()
+ }
  const cells=new Map(coarse.map(m=>[m.userData.cell.key,m]))
  const regions=(first.meta.regions||[]).map(([file,x,y,z,X,Y,Z])=>({
   file,box:new T.Box3(new T.Vector3(x,y,z),new T.Vector3(X,Y,Z)),retry:0,parts:null
  }))
  let refining=false,shadowTimer
  function refine(eye,f){
-  if(refining||document.hidden||streaming.pending())return
+  if(refining||document.hidden)return
+  if(lead.flight){
+   if(!lead.enabled||flightPatch)return
+   eye=lead.eye;f=lead.frustum
+  }else if(streaming.pending())return
+  else if(lead.enabled){eye=lead.eye;f=lead.frustum}
   let nearest=306,next
   for(const r of regions){
    if(r.parts||r.retry>performance.now())continue
@@ -300,6 +342,7 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
    if(d<nearest&&(d<42||f.intersectsBox(r.box))){nearest=d;next=r}
   }
   if(!next)return
+  if(lead.flight)flightPatch=true
   refining=true
   detailed(next.file).then(list=>{
    next.parts=list.map(m=>{
@@ -308,11 +351,12 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
     return {base,near:m.geometry,far:base.geometry,cell:m.userData.cell,original:base.userData.cell}
    })
    clearTimeout(shadowTimer)
-   shadowTimer=setTimeout(()=>redraw(true),265)
+   shadowTimer=setTimeout(()=>{if(!lead.flight)redraw(true)},265)
   }).catch(()=>{next.retry=performance.now()+5000})
    .finally(()=>setTimeout(()=>{refining=false;redraw(false)},90))
  }
  canopySupports(scene)
+ facadeFit(scene,materials[0])
  const ribs=joinery(async name=>(await detailed(name))[0],()=>redraw(false))
  const trees=await foliage,water=(await river).river3d(scene,materials[4],stone,redraw)
  const outskirts=await far;outskirts.children.forEach(o=>{o.castShadow=true});progress(.92)
@@ -345,7 +389,7 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
   if(d<255||camera.position.z<80)startCars()
   for(const r of regions){
    if(!r.parts)continue
-   const evict=r.box.distanceToPoint(camera.position)>440
+   const evict=r.box.distanceToPoint(camera.position)>440&&!(lead.enabled&&r.box.distanceToPoint(lead.eye)<360)
    for(const {base,near,far,cell,original} of r.parts){
     const fine=!evict&&far.boundingBox.distanceToPoint(camera.position)<(base.geometry===near?312:278)
     base.geometry=fine?near:far
@@ -357,7 +401,7 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
   shadowRange(walk)
   lightWindow(walk?camera.position:target,d)
   panorama(camera.position,walk)
-  visibleWater=water(time,camera,outskirts.userData,walk);landmarks(camera);fronts(camera);square(camera);quayside(camera);oldTown(camera)
+  visibleWater=water(time,camera,outskirts.userData,walk);landmarks(camera);fronts(camera,lead);square(camera);quayside(camera);oldTown(camera,lead)
   let casters=null
   if(gpu.shadowMap.needsUpdate){
    sun.updateMatrixWorld();sun.target.updateMatrixWorld()
@@ -365,7 +409,7 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
    casters=sun.shadow.getFrustum()
   }
   const f=streaming(camera,d,casters)
-  if(overviewOnly&&(d<390||camera.position.z<100))refine(camera.position,f)
+  if(overviewOnly&&(d<390||camera.position.z<100||lead.enabled))refine(camera.position,f)
   // These batches are all in survey space, including the instanced palms.
   // Test full extents against solid walls only. Never cull a shadow caster
   // during a sun update because it may throw a shadow into the view.
@@ -374,10 +418,25 @@ export async function build(gpu,scene,progress,full,redraw,overviewOnly=false){
   furnitureVisible=visible
   outskirts.userData.range(camera.position,walk,visible)
   vehicles?.(camera,f,casters)
-  ribs(camera.position,d<49,f,mobile)
+  ribs(camera.position,d<49,f,mobile,lead)
   scene.fog.near=(walk?92:410)+camera.position.z*.73
   scene.fog.far=(walk?842:1650)+camera.position.z*.92
   gardenView(camera.position,d,visible,202);edgeView(camera.position,d,visible,175)
  }
- return {load,frame,wood,prepare,pending:streaming.pending,get furnitureVisible(){return furnitureVisible},get visibleWater(){return visibleWater}}
+ // Compile the real draw variants in parallel under the opening cover. These
+ // proxies never render and allocate neither detail blocks nor GPU buffers.
+ async function prime(camera){
+  if(!gpu.extensions.has('KHR_parallel_shader_compile'))return
+  const group=new T.Group(),geo=new T.BoxGeometry()
+  for(const material of [glass,finish(scene,wood).plain]){
+   const mesh=new T.InstancedMesh(geo,material,1)
+   mesh.setColorAt(0,new T.Color());group.add(mesh)
+  }
+  group.add(new T.Mesh(geo,materials[2]),new T.Mesh(geo,oldTown.stock),new T.InstancedMesh(geo,paint,1))
+  group.visible=false
+  scene.add(group)
+  try{await gpu.compileAsync(scene,camera)}
+  finally{group.removeFromParent();geo.dispose()}
+ }
+ return {load,frame,wood,prepare,fly,prime,pending:streaming.pending,get furnitureVisible(){return furnitureVisible},get visibleWater(){return visibleWater}}
 }

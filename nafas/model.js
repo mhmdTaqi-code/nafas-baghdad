@@ -44,11 +44,23 @@ function nearbyPlans(x,y,z){
  }
 }
 let gettingRooms
+// Room construction, signs and sliding-door batches share the frame with
+// camera movement. Yield between wings, never expose a partial door set.
+async function assemble(work){
+ let until=performance.now()+4
+ for(;;){
+  const step=work.next()
+  if(step.done)return step.value
+  if(mobile&&performance.now()>=until){
+   await new Promise(resolve=>setTimeout(resolve,12))
+   until=performance.now()+4
+  }
+ }
+}
 function fittings(){
- if(!gettingRooms)gettingRooms=Promise.all([import('./furnish.js'),import('./access.js')]).then(async([{furnish},{access}])=>{
-  furniture=furnish(scene,null,world.wood,()=>{changed=true})
-  if(mobile)await new Promise(resolve=>setTimeout(resolve,16))
-  service=access(scene,callLift)
+ if(!gettingRooms)gettingRooms=Promise.all([import('./furnish.js'),import('./access.js')]).then(async([{fitRooms},{access}])=>{
+  furniture=await assemble(fitRooms(scene,null,world.wood,()=>{changed=true}))
+  service=await assemble(access(scene,callLift))
   changed=true;gpu.shadowMap.needsUpdate=true
  }).catch(e=>{gettingRooms=null;throw e})
  return gettingRooms
@@ -184,8 +196,11 @@ function aerial(i=stop,animate=true){
  const d=s.d*(portrait?(stop===0?1.13:1.46):1),a=portrait&&stop===0?-1.08:s.a,e=portrait&&stop===0?.8:s.h
  const q=V(s.X,s.Y,s.Z),p=q.clone().add(V(Math.sin(a)*Math.cos(e),-Math.cos(a)*Math.cos(e),Math.sin(e)).multiplyScalar(d))
  orbit.enabled=true;camera.fov=portrait?58:44;camera.near=.42;camera.far=4700;camera.updateProjectionMatrix()
- if(!reduced&&animate&&!walk)glide={start:performance.now(),from:camera.position.clone(),at:orbit.target.clone(),p,q}
- else{glide=null;camera.position.copy(p);orbit.target.copy(q);orbit.update()}
+ if(!reduced&&animate&&!walk){
+  glide={start:performance.now(),from:camera.position.clone(),at:orbit.target.clone(),p,q}
+  world.fly(camera,p,q)
+ }
+ else{glide=null;world.fly();camera.position.copy(p);orbit.target.copy(q);orbit.update()}
  base=a;drift=0;walk=false;refresh()
 }
 async function enter(i=stop,r=null){
@@ -309,7 +324,7 @@ $('reset').onclick=()=>walk?enter(stop,room):aerial(stop,false)
 $('prev').onclick=()=>aerial(stop-1);$('next').onclick=()=>aerial(stop+1)
 $('auto').onclick=()=>{base=Math.atan2(camera.position.x-orbit.target.x,orbit.target.y-camera.position.y);drift=0;pause(!paused);savePause(paused)}
 function zoom(k){
- glide=null;camera.position.sub(orbit.target).multiplyScalar(k).add(orbit.target);orbit.update()
+ world.fly();glide=null;camera.position.sub(orbit.target).multiplyScalar(k).add(orbit.target);orbit.update()
 }
 $('up').onclick=()=>zoom(.72);$('down').onclick=()=>zoom(1.39)
 const pad=$('pad')
@@ -381,7 +396,8 @@ function adapt(delta){
  if(good>=(mobile?72:161)&&scale<1){scale=Math.min(1,scale+.08);resize();good=0}
 }
 function orbitFit(){
- if(!gettingRooms&&camera.position.z<126&&camera.position.distanceTo(orbit.target)<195)fittings().catch(console.warn)
+ const eye=glide?.p||camera.position,target=glide?.q||orbit.target
+ if(!gettingRooms&&eye.z<126&&eye.distanceTo(target)<195)fittings().catch(console.warn)
  service?.update(camera.position,0,false,landed)
 }
 function draw(now){
@@ -395,7 +411,7 @@ function draw(now){
   camera.position.lerpVectors(from,p,f)
   camera.position.z+=Math.sin(f*Math.PI)*Math.min(145,p.distanceTo(from)*.22)
   orbit.target.lerpVectors(at,q,f)
-  orbit.update();if(k===1)glide=null
+  orbit.update();if(k===1){glide=null;world.fly()}
  }else if(!paused){
   drift+=dt*.18
   const a=base+Math.sin(drift)*.24,d=Math.hypot(camera.position.x-orbit.target.x,camera.position.y-orbit.target.y)
@@ -430,7 +446,7 @@ async function init(){
  orbit=new OrbitControls(camera,view);orbit.screenSpacePanning=false;orbit.minDistance=6;orbit.maxDistance=1650
  orbit.maxPolarAngle=Math.PI*.48;orbit.minPolarAngle=.03;orbit.rotateSpeed=.6
  orbit.addEventListener('change',()=>{changed=true})
- orbit.addEventListener('start',()=>{if(!walk){orbiting=true;glide=null;pause(true)}})
+ orbit.addEventListener('start',()=>{if(!walk){orbiting=true;glide=null;world?.fly();pause(true)}})
  orbit.addEventListener('end',()=>{orbiting=false})
  resize();addEventListener('resize',()=>{resize();if(walk)aim(0)})
  const roster=import('./rooms.js')
@@ -449,13 +465,17 @@ async function init(){
  if(!walk&&stop)await world.prepare(orbit.target)
  addEventListener('hashchange',()=>jump(location.hash))
  if(!walk)orbitFit()
- world.frame(camera,orbit.target,walk,0);furniture?.frame(camera,world.furnitureVisible);gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
+ world.frame(camera,orbit.target,walk,0);furniture?.frame(camera,world.furnitureVisible)
+ await world.prime(camera)
+ gpu.render(scene,camera);mark(camera,stop,walk,!!glide)
  $('track').firstElementChild.style.width='100%'
  body.classList.add('ready')
+ window.modelIntro?.ready()
  if(!walk&&!reduced)hint(t('اسحب لتدوير المجسّم أو اختر موقعاً','Drag to orbit or choose a place'))
  requestAnimationFrame(draw)
 }
 init().catch(err=>{
+ window.modelIntro?.failed()
  console.error(err)
  $('status').textContent=t('تعذّر فتح المجسّم. جرّب إعادة التحميل أو افتح الواجهة.','3D could not load. Retry or explore the elevation.')
  $('fallback').hidden=false;$('fallback').href='./?lang='+lang;$('fallback').textContent=t('الواجهة النهرية','Explore elevation')

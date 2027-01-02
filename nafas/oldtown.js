@@ -17,9 +17,20 @@ const legends={
 }
 const pigments=['#612f29','#203c3c','#765038','#38342b','#38465a','#384c38','#583e30','#1e464e']
 const leaves=['#8d4239','#d3ad6c','#5d8f81','#983a29','#cdbba5','#614836','#825a37','#c59643','#96916b','#e4d0a2','#317378','#41322b','#7f8774','#b85d40','#284552','#736045']
-let sheet
-function printshop(){
+// Lettering and book spines share a single atlas. Draw it a few signs
+// per frame as a street comes into range. A direct visit drains the same job.
+const stock=new T.MeshStandardMaterial({map:new T.Texture(),roughness:.79,alphaTest:.5})
+let sheet,press
+function printshop(budget=Infinity){
  if(sheet)return sheet
+ press??=printAtlas()
+ const until=performance.now()+budget
+ do{
+  const step=press.next()
+  if(step.done){press=null;return sheet=step.value}
+ }while(performance.now()<until)
+}
+function* printAtlas(){
  const page=document.createElement('canvas'),w=page.width=2048,h=page.height=2048
  const c=page.getContext('2d'),slots=new Map()
  let x=0,y=0,H=0
@@ -32,14 +43,15 @@ function printshop(){
   slots.set(key,[(x+1)/w,1-(y+D-1)/h,(x+W-1)/w,1-(y+1)/h])
   H=Math.max(H,D);x+=W
  }
- for(const [kind,text] of Object.entries(legends))text.forEach((ar,j)=>{
+ for(const [kind,text] of Object.entries(legends))for(const [j,ar] of text.entries()){
+  if(j%3===0)yield
   if(kind==='cbilabel'){
    mount(kind+j,512,60,(W,H)=>{
     c.fillStyle='#373346';c.fillRect(0,0,W,H)
     c.fillStyle='#f3e4bf';c.direction='rtl';c.textAlign='center'
     c.font='bold 45px Arial';c.fillText(ar,W/2,41)
    })
-   return
+   continue
   }
   if(kind==='cbiseal'){
    mount(kind+j,320,320,(W,H)=>{
@@ -61,7 +73,7 @@ function printshop(){
     }
     c.direction='rtl';c.font='bold 17px Arial';c.fillText(legends.cbilabel[0],0,-119,140)
    })
-   return
+   continue
   }
   if(kind==='qadi'){
    mount(kind+j,768,72,(W,D)=>{
@@ -71,7 +83,7 @@ function printshop(){
     c.fillRect(W*.546,8,2,D-16)
     c.direction='rtl';c.font='bold 57px Traditional Arabic, serif';c.fillText(ar,W*.773,D*.422,W*.38)
    })
-   return
+   continue
   }
   const poem=kind==='poem',historic=poem||kind==='cafe'||kind==='qishla',white=kind==='cafe'||j%6===3
   mount(kind+j,poem?1024:historic?512:256,poem?160:historic?96:64,(W,D)=>{
@@ -83,7 +95,8 @@ function printshop(){
    c.font=(poem?'700 71px ':historic?'700 64px ':'600 39px ')+(poem||historic?'Traditional Arabic, Georgia, serif':'Plex, Arial')
    c.fillText(ar,W*.5,D*.46,W*.897)
   })
- })
+ }
+ yield
  for(let side=0;side<2;side++)mount('dial'+side,384,384,()=>{
   c.translate(192,192)
   const ring=(r,col)=>{c.fillStyle=col;c.beginPath();c.arc(0,0,r,0,tau);c.fill()}
@@ -106,6 +119,7 @@ function printshop(){
   ring(12,'#362e27');ring(7,'#b98f5e')
  })
 
+ yield
  for(let j=0;j<8;j++)mount('books'+j,384,320,(W,D)=>{
   c.fillStyle='#3f2b1d';c.fillRect(0,0,W,D)
   let s=5381+j
@@ -131,7 +145,8 @@ function printshop(){
  })
  const map=new T.CanvasTexture(page)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return sheet={slots,mat:new T.MeshStandardMaterial({map,roughness:.79,alphaTest:.5,side:T.FrontSide})}
+ stock.map=map;stock.needsUpdate=true
+ return {slots,mat:stock}
 }
 function districtLayer(parent,stops){
  const {slots,mat}=printshop(),k=batch(parent),v=[],index=[],uv=[]
@@ -289,16 +304,23 @@ export function historic(scene,redraw){
   if(!cells.has(key))cells.set(key,{x:a*d,y:b*d,list:[],node:null})
   cells.get(key).list.push(e)
  }
+ for(const cell of cells.values())cell.radius=cell.list.some(e=>e[0]==='dial')?311:143
  let dirty=false
- return camera=>{
+ const update=(camera,lead)=>{
   const {x,y,z}=camera.position
+  if(!sheet&&lead?.enabled){
+   const p=lead.eye
+   for(const cell of cells.values()){
+    if((p.x-cell.x)**2+(p.y-cell.y)**2+p.z**2<cell.radius**2){printshop(3);break}
+   }
+  }
   if(z>273){
    for(const cell of cells.values())if(cell.node)cell.node.visible=false
    return
   }
   for(const cell of cells.values()){
    const distance=Math.hypot(x-cell.x,y-cell.y,z)
-   const range=cell.list.some(e=>e[0]==='dial')?311:143
+   const range=cell.radius
    if(!cell.node&&distance<range){
     const root=cell.node=group(scene)
     root.name='Bookstalls'
@@ -309,4 +331,6 @@ export function historic(scene,redraw){
   }
   if(dirty){dirty=false;redraw(true)}
  }
+ update.stock=stock
+ return update
 }

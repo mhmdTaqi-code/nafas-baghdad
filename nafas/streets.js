@@ -44,10 +44,16 @@ let displays
 function shopLight(dirty){
  if(!displays){
   const m=new T.MeshBasicMaterial({color:0x413429,toneMapped:false})
-  new T.TextureLoader().load('./data/shop-interiors.webp',tex=>{
+  const src='./data/shop-interiors.webp'
+  const apply=tex=>{
    tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
    m.map=tex;m.color.setHex(0xeadbc9);m.needsUpdate=true;dirty()
-  })
+  }
+  const fallback=()=>new T.TextureLoader().load(src,apply)
+  if(typeof createImageBitmap==='function'){
+   new T.ImageBitmapLoader().setOptions({imageOrientation:'flipY',premultiplyAlpha:'none'})
+    .load(src,image=>{const tex=new T.Texture(image);tex.needsUpdate=true;apply(tex)},undefined,fallback)
+  }else fallback()
   displays=m
  }
  return displays
@@ -288,7 +294,23 @@ export function streets(scene,dirty){
   return root
  }
  let lastX=1e4,lastY=1e4,lastZ=1e4
- return camera=>{
+ let next=0
+ return (camera,lead)=>{
+  // Decode the shared shop atlas and construct a single approaching row at
+  // a time. Visibility still uses the camera, never the predicted position.
+  if(lead?.enabled&&performance.now()>next){
+   next=performance.now()+100
+   const p=lead.eye
+   const row=places.find(s=>!s.root&&(s.x-p.x)**2+(s.y-p.y)**2+(p.z-5)**2<112*112)
+   if(row){
+    if(!displays)shopLight(dirty)
+    else{
+     row.root=sector(storefronts,row.fronts,dirty)
+     row.root.visible=false
+     lastZ=1e4
+    }
+   }
+  }
   const {x,y,z}=camera.position
   if((lastX-x)**2+(lastY-y)**2+(lastZ-z)**2<.49)return
   lastX=x;lastY=y;lastZ=z

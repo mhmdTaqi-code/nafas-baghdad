@@ -230,11 +230,19 @@ function coreModel(root,c,gates,cabins){
 
 // A closed lift is a real barrier. Walking into the car calls the floor
 // selector once. Travel then happens in this same scene, between the slabs.
-export function access(scene,activate){
- const base=group(scene),doors=new Map(),gates=new Map(),cabins=new Map(),model=new Map()
- for(const b of bays)doors.set(b,swingDoor(base,b))
+export function* access(scene,activate){
+ const base=new T.Group(),doors=new Map(),gates=new Map(),cabins=new Map(),model=new Map()
+ for(const b of bays){
+  doors.set(b,swingDoor(base,b))
+  if(doors.size%8===0)yield
+ }
+ yield
  const cullDoors=batchDoors(base,doors)
- for(const c of buildings)model.set(c,coreModel(base,c,gates,cabins))
+ for(const c of buildings){
+  yield
+  model.set(c,coreModel(base,c,gates,cabins))
+ }
+ scene.add(base)
  const carFor=g=>cabins.get(gateKey(g.c,g.u,0))
  const doorOpen=b=>smooth(doors.get(b).open)
  const liftOpen=(c,j,i)=>smooth(gates.get(gateKey(c,j,i)).open)

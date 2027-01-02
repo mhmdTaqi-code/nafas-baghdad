@@ -5,13 +5,20 @@ import {canopyFootings} from './canopy-fix.js'
 import {gallery} from './square.js'
 import {basement} from './basement.js'
 import {interiors} from './interiors.js'
-import {roomLight,wallContacts} from './daylight.js'
+import {finish} from './finishes.js'
+import {wallContacts} from './daylight.js'
 // A single draw per material per wing. Keep the footprint test at human height.
-export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
+export function furnish(...args){
+ const work=fitRooms(...args)
+ let step
+ do{step=work.next()}while(!step.done)
+ return step.value
+}
+export function* fitRooms(scene,plan=null,wood=null,redraw=()=>{}){
  const pine=0xba8554,walnut=0x714530,arm=0x382a22,brass=0xc4a068,upholstery=0x406664
  const lights=[],obstacles=[],instances=new Map(),blocks=new Map(),things=[]
  const glow=new T.MeshBasicMaterial({color:0xffedd0,toneMapped:false})
- const plain=new T.MeshStandardMaterial({roughness:.50,metalness:.05})
+ const plain=plan?new T.MeshStandardMaterial():finish(scene,wood).plain
  const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.38,1,14).rotateX(Math.PI/2)
  // Spines stand against a closed back and rest on a solid shelf. Keep
  // only the two boards, spine and cut top, even at close range.
@@ -175,7 +182,7 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   const sx=Math.min(1,ratio),sy=Math.min(1,1/ratio)
   for(let k=0;k<uv.count;k++)uv.setXY(k,.5+sx*(uv.getX(k)-.5),.5+sy*(uv.getY(k)-.5))
   const obj=new T.Mesh(frame,printMaterials.get(key))
-  obj.position.set(...p(x,y,a,0,-.057),z);obj.rotation.z=a;scene.add(obj);things.push(obj)
+  obj.position.set(...p(x,y,a,0,-.057),z);obj.rotation.z=a;things.push(obj)
  }
  const disc=new T.CylinderGeometry(.5,.5,1,32).rotateX(Math.PI/2)
  const vessels=[
@@ -185,8 +192,11 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
  ].map(line=>new T.LatheGeometry(line.map(([r,h])=>new T.Vector2(r,h-.5)),28).rotateX(Math.PI/2))
  // A single low-poly turned profile for the market and craft workbenches.
  const jar=new T.LatheGeometry([[.24,0],[.36,.045],[.5,.37],[.46,.58],[.22,.77],[.19,.92],[.255,.965],[.255,1],[.157,1],[.12,.73],[0,.72]].map(([r,h])=>new T.Vector2(r,h-.5)),12).rotateX(Math.PI/2)
- interiors({box,seat,bookcase,table,planter,light,art,jar,glow,cube,disc})
+ yield
+ yield* interiors({box,seat,bookcase,table,planter,light,art,jar,glow,cube,disc})
+ yield
  basement({box,seat,bookcase,table,planter,light,art,disc,cube,plain,glow,vessels,linen})
+ yield
  // Photographs in the recently opened north court, on the gallery's axes.
  {
   const a=.14646547,at=(u,v)=>p(-150.99,-67.23,a,u,v)
@@ -249,10 +259,12 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace
   const name=new T.Mesh(new T.PlaneGeometry(4.18,1.045).rotateX(pi/2),new T.MeshBasicMaterial({map,transparent:true,toneMapped:false}))
   name.position.set(...p(388.75,-3.82,a,0,-.09),3.06);name.rotation.z=a
-  scene.add(name);things.push(name)
+  things.push(name)
  }
  }
+ yield
  groundHall({box,table,seat,light,carpet,glow,cube,disc,bookcase,art,pair,planter,display})
+ yield
  counter(-446.53,156.97,.015,pi);planter(-443.35,156,.015)
  pair(-444.35,159.84,.015)
  for(const x of [-447,-444]){
@@ -292,7 +304,9 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   for(const x of [263,267,271])pair(x,-71-3.4*i,.24,-.08)
   bookcase(263+3*i,-84,.24,-.08)
  }
+ yield
  gallery({box,seat,bookcase,table,planter,light,display,counter,pair,art,linen})
+ yield
  // River wing. Keep the two entrance axes and the transverse passage
  // between the dining bays open. The underside of the slab is at +2.96.
  {
@@ -368,6 +382,7 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   counter(...books(.16,7.79),.01,ang)
   light(...books(.16,7.59),3.33,ang,2.3,3.628)
  }
+ yield
  // Bridge lounge. The entire central axis stays clear for crossing.
  {
   const a=-1.66981,at=(u,v)=>p(-151.76,-96.28,a,u,v),z=4.023
@@ -394,6 +409,7 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
   obstacle(...p(348,9.3,-.145,u,v),1.21,2.35,.646,.82,-.145+(turned?pi/2:0),true)
  }
  obstacle(378.48,-20.34,-1.815,.28,.28,2.63,0)
+ yield
  canopyFootings(obstacle)
  if(plan){plan.obstacles=obstacles;return {blocked}}
  // The plans and collision volumes are always present. Allocate the
@@ -436,7 +452,8 @@ export function furnish(scene,plan=null,wood=null,redraw=()=>{}){
    setTimeout(()=>{mat.userData.src=src;redraw()},8000)
   })
  }
- const illuminate=localLight(scene,lights,obstacles,plain,wood,feet)
+ for(const m of things){m.visible=false;scene.add(m)}
+ const illuminate=localLight(scene,lights,obstacles,wood,feet)
  return {blocked,frame:(camera,visible)=>{
   illuminate(camera.position)
   for(const batch of instances.values()){
@@ -484,85 +501,14 @@ function surface({color,w,d,h}){
  if(textiles.has(color))return 4
  return metals.has(color)?6:0
 }
-function detail(p,wood){
- p.uniforms.grain={value:wood}
- p.vertexShader=`
-   attribute float finishCode;
-   varying vec3 survey;
-   varying vec3 faceCoord;
-   varying vec2 part;
-   varying vec3 partNormal;
- `+p.vertexShader.replace('#include <begin_vertex>',`
-   #include <begin_vertex>
-   survey=(instanceMatrix*vec4(position,1.)).xyz;
-   part=vec2(finishCode,fract(dot(instanceMatrix[3].xy,vec2(.57,1.41))));
-   partNormal=abs(normal);
-   vec3 len=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-   faceCoord=finishCode>4.5?position:position*len;
- `)
- p.fragmentShader=`
-   uniform sampler2D grain;
-   varying vec3 survey;
-   varying vec3 faceCoord;
-   varying vec2 part;
-   varying vec3 partNormal;
- `+p.fragmentShader.replace('#include <color_fragment>',`
-   #include <color_fragment>
-   vec3 t=faceCoord; vec3 N=partNormal;
-   if(part.x>.5&&part.x<3.5){
-     vec2 g=part.x<1.5?vec2(t.y+t.z,t.x+N.x*t.z):
-       (part.x<2.5?vec2(t.x+t.z,t.y+N.y*t.x):vec2(t.x+t.y,t.z+N.z*t.y));
-     float v=texture2D(grain,g*vec2(1.35,.624)+vec2(part.y,.37*part.y)).r;
-     diffuseColor.rgb*=clamp(.986+3.9*(v-.565)+.058*(part.y-.5),.65,1.32);
-   }else if(part.x>3.5&&part.x<4.5){
-     vec2 st=N.z>.62?t.xy:(N.x>.62?t.yz:t.xz);
-     float att=1.-smoothstep(.15,.83,length(fwidth(st*200.)));
-     vec2 weave=sin(st*1256.6);
-     diffuseColor.rgb*=.993+att*(weave.x*.066+weave.y*.045);
-   }else if(part.x>4.5&&part.x<5.5){
-     // Thin board caps, gilt tooling on the spine and a cut paper edge.
-     vec2 aa=max(fwidth(t.xz),vec2(.0001));
-     float cap=1.-smoothstep(.434-aa.y,.434+aa.y,abs(t.z));
-     float middle=1.-smoothstep(.397-aa.x,.397+aa.x,abs(t.x));
-     float pages=cap*middle*(1.-step(.5,N.y));
-     float bar=abs(abs(t.z-.104+(part.y-.5)*.213)-.080);
-     float gilt=(1.-smoothstep(.014-aa.y*.54,.014+aa.y*.54,bar))*middle*step(.57,N.y);
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.67,.48),pages*.86+gilt*.56*(1.-smoothstep(.04,.19,aa.y)));
-     diffuseColor.rgb*=.87+.13*middle;
-   }else if(part.x>6.5&&part.x<7.5){
-     float glaze=abs(abs(t.z-.089)-.108);
-     float aa=max(.001,fwidth(t.z));
-     float stripe=(1.-smoothstep(.016-aa,.016+aa,glaze))*(1.-smoothstep(.02,.12,aa));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.6,.24),stripe*.7);
-     diffuseColor.rgb*=.78+.28*smoothstep(-.4,.35,t.z);
-   }else if(part.x>7.5&&part.x<8.5){
-     // A muted screen with a cyan horizon and reflected upper light.
-     vec3 shade=mix(vec3(.016,.056,.086),vec3(.158,.312,.336),smoothstep(-.49,.47,t.z+.34*t.x));
-     shade+=vec3(.088,.092,.08)*smoothstep(.30,.354,t.z-.4*t.x);
-     diffuseColor.rgb=shade;
-   }else if(part.x>8.5&&N.z>.61){
-     vec2 key=t.xy*vec2(17.,5.);
-     vec2 aa=fwidth(key);
-     vec2 cap=1.-smoothstep(vec2(.385)-aa*.4,vec2(.45)+aa*.4,abs(fract(key+.5)-.5));
-     diffuseColor.rgb*=.51+.76*cap.x*cap.y*(1.-smoothstep(.45,1.17,aa.x));
-   }
- `).replace('#include <roughnessmap_fragment>',`
-   #include <roughnessmap_fragment>
-   roughnessFactor=part.x>8.5?.63:part.x>7.5?.19:part.x>5.5?.32:(part.x>3.5?.86:.51);
- `).replace('#include <metalnessmap_fragment>',`
-   #include <metalnessmap_fragment>
-   if(part.x>5.5&&part.x<6.5)metalnessFactor=.62;
- `)
-}
-
 // Bake soft pools of light and contact shadows once per visited part of a floor.
 // Coordinates are relative to the surveyed plan and stay still as the visitor turns.
-function localLight(scene,lights,obstacles,plain,wood,feet){
+function localLight(scene,lights,obstacles,wood,feet){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=768
  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas)
  texture.flipY=false
- const field=roomLight(scene,plain,p=>detail(p,wood))
+ const {field}=finish(scene,wood)
  const area=field.area.value
  field.map.value=texture
  return function update(pos){

@@ -1,6 +1,6 @@
 // Heritage centre. The local axes follow the grid of the columns rather than
 // the world axes. Loose furniture is interpreted from the project sheets.
-export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,glow,disc}){
+export function* interiors({box,seat,bookcase,table,planter,light,art,jar,cube,glow,disc}){
  const a=-.145,c=Math.cos(a),s=Math.sin(a),pi=Math.PI,q=pi/2
  const xy=(u,v)=>[348+c*u-s*v,9.3+s*u+c*v]
  const brass=0xb69459,celadon=0x688879,clay=0xa45c3c
@@ -134,6 +134,7 @@ export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,gl
  // Sheet 04. The manuscript cabinets are backed by the lecture wall.
  // The archaeology cases flank an open path. Stacks and paired desks
  // belong in the tapering east reading room above the lift entrance.
+ yield
  z=4.8
  for(const y of [-1.66,-4.27,-6.88])books(7.72,y,q,2.36)
  for(const x of [11,15.4,19.8]){
@@ -191,6 +192,7 @@ export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,gl
   lamp(48.63,y,3.03)
  }
  // Second floor. Digital workstations, ceramics workbenches and studio.
+ yield
  z=8.8
  function station(x,y){
   table(...xy(x,y),z,a,2.26,.92)
@@ -290,6 +292,7 @@ export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,gl
  sofa(60.72,-18.2,0);plant(62.9,-18.71)
  for(const x of [61,65.2])lamp(x,-17.16,2.38)
  // Roof terrace and cinema. Keep the promenade around the court clear.
+ yield
  z=12.84
  for(const y of [-1.15,-5.14,-9.05]){plant(-5.3,y);sofa(-3.7,y,-q)}
  for(const x of [-2.5,.9,3.75])plant(x,-.58)
@@ -318,6 +321,7 @@ export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,gl
  }
  plant(52.2,-1.05)
  // Sheet 07. A central conversation setting and a second reading bay.
+ yield
  z=16.8
  sofa(58.36,-1.21,pi,2.02)
  sofa(56.57,-3.34,-q,1.99);sofa(60.11,-3.34,q,1.99)
@@ -334,6 +338,7 @@ export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,gl
  for(const y of [-1.56,-5.46,-9.35]){sofa(49.8,y,q);plant(44.85,y)}
  // Sheet 08. Two table settings along the glazing and a sofa beyond
  // the solitary column. The middle terrace doorway stays open.
+ yield
  z=20.8
  roundTable(65.83,-2.43)
  chair(65.24,-1.764,pi+.34);chair(65.24,-3.16,-.44)
@@ -348,6 +353,7 @@ export function interiors({box,seat,bookcase,table,planter,light,art,jar,cube,gl
  chair(65.48,-8.12,pi+.27);chair(66.77,-8.12,pi-.27)
  lamp(66.07,-9.04,1.88)
  // Basement slab finish is 3.04 m below the project datum.
+ yield
  z=-3.04
  // Sheet 01. Two lines of four dining tables with small paired
  // settings between them, keeping the approach from the courtyard clear.
